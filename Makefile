@@ -86,7 +86,9 @@ cia: all
 	bannertool makebanner -i $(BUILD)/meta/banner.png -a $(BUILD)/meta/silent.wav -o $(BUILD)/meta/banner.bnr
 	bannertool makesmdh -s "$(APP_TITLE)" -l "$(APP_DESCRIPTION)" -p "$(APP_AUTHOR)" -i $(BUILD)/meta/icon.png -o $(BUILD)/meta/icon.icn
 	@echo "Building $(TARGET).cia with RomFS startup graphics..."
-	makerom -f cia -o $(TARGET).cia -elf $(TARGET).elf -rsf meta/PKMigrate.rsf -banner $(BUILD)/meta/banner.bnr -icon $(BUILD)/meta/icon.icn -exefslogo -romfs $(ROMFS)
+	3dstool -cvtf romfs $(BUILD)/romfs.bin --romfs-dir $(ROMFS)
+	@test -s $(BUILD)/romfs.bin || (echo "ERROR: RomFS binary was not created"; exit 1)
+	makerom -f cia -o $(TARGET).cia -elf $(TARGET).elf -rsf meta/PKMigrate.rsf -banner $(BUILD)/meta/banner.bnr -icon $(BUILD)/meta/icon.icn -exefslogo -romfs $(BUILD)/romfs.bin
 
 clean:
 	@echo clean ...
