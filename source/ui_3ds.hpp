@@ -5,14 +5,10 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
-#include "startup.h"
-#include "lab_bg.h"
-#include "lab_intro.h"
-#include "box_picker.h"
 
 // PKMigrate — Native Nintendo 3DS Dual-Screen citro2d UI (3-Stage Flow)
 //   STAGE 1 (StartupTitle): RomFS startup.t3x artwork with quick boot fade-in, slide-from-right logo & bopping/shining PRESS START
-//   STAGE 2 (LabIntro):     RomFS lab_intro.t3x Library Lab + animated Prof. Pj portrait + Green Scanlines Poké Ball bottom screen
+//   STAGE 2 (LabIntro):     RomFS lab_bg.t3x + lab_intro.t3x + lab_portraits.t3x Library Lab + Prof. PJ portrait + Green Scanlines bottom screen
 //   STAGE 3 (BoxPicker):    400x240 Prof. PJ Lab Top + 320x240 Official Pal Park 6x5 Touch Box Picker (RomFS box_picker.t3x)
 // Palette preset: Pal Park Classic
 
@@ -20,6 +16,36 @@ constexpr float TOP_W = 400.0f;
 constexpr float TOP_H = 240.0f;
 constexpr float BOT_W = 320.0f;
 constexpr float BOT_H = 240.0f;
+
+// Explicit 0-based sprite indices matching the exact line order of each gfx/*.t3s manifest
+// (avoids depending on tex3ds -H generated macro naming across devkitPro versions)
+constexpr size_t IDX_STARTUP_TOP_BG      = 0;
+constexpr size_t IDX_STARTUP_BOT_BG      = 1;
+constexpr size_t IDX_STARTUP_LOGO        = 2;
+constexpr size_t IDX_STARTUP_COPYRIGHT   = 3;
+constexpr size_t IDX_STARTUP_PRESS_START = 4;
+constexpr size_t IDX_STARTUP_BANK_TILE   = 5;
+constexpr size_t COUNT_STARTUP_SHEET     = 6;
+
+constexpr size_t IDX_LAB_BG_HD           = 0;
+
+constexpr size_t IDX_LAB_BOT_SCANLINES   = 0;
+constexpr size_t IDX_LAB_DIALOGUE_BOX    = 1;
+constexpr size_t IDX_LAB_NAME_TAG        = 2;
+constexpr size_t IDX_LAB_ADVANCE_ARROWS  = 3;
+constexpr size_t IDX_LAB_CHOICE_FRAME    = 4;
+constexpr size_t COUNT_LAB_INTRO_SHEET   = 5;
+
+constexpr size_t COUNT_LAB_PORTRAITS     = 12;
+
+constexpr size_t IDX_BOX_BTN_PREV        = 0;
+constexpr size_t IDX_BOX_BTN_NEXT        = 1;
+constexpr size_t IDX_BOX_SLOT_44         = 2;
+constexpr size_t IDX_BOX_SIGNAL_RING     = 3;
+constexpr size_t IDX_BOX_CURSOR          = 4;
+constexpr size_t IDX_BOX_BTN_MIGRATE     = 5;
+constexpr size_t IDX_BOX_BTN_CLEAR       = 6;
+constexpr size_t COUNT_BOX_PICKER_SHEET  = 7;
 
 static const u32 CLR_TOP_BG    = C2D_Color32(21, 34, 51, 255);
 static const u32 CLR_FRAME     = C2D_Color32(225, 29, 116, 255);
@@ -51,10 +77,12 @@ struct PalParkUI3DS {
     C2D_SpriteSheet   startupSheet = nullptr;
     C2D_SpriteSheet   labBgSheet = nullptr;
     C2D_SpriteSheet   labSheet = nullptr;
+    C2D_SpriteSheet   labPortraitsSheet = nullptr;
     C2D_SpriteSheet   boxPickerSheet = nullptr;
     C2D_SpriteSheet   pokemonSheet = nullptr;
     C2D_SpriteSheet   boxartSheet = nullptr;
-    C2D_TextBuf       dialogueBuf = nullptr;
+    C2D_TextBuf       dialogueBuf = nullptr; // Cleared once per frame in beginFrameText() before C3D_FrameBegin
+    C2D_TextBuf       measureBuf = nullptr;  // Dedicated scratch buffer for text width measuring (never drawn)
     C2D_Font          uiFont = nullptr;
 
     C2D_Sprite sprTopBg{};
@@ -64,13 +92,13 @@ struct PalParkUI3DS {
     C2D_Sprite sprPressStart{};
     C2D_Sprite sprBankTile{};
 
-    // Library Lab Intro sprites (romfs:/gfx/lab_intro.t3x)
+    // Library Lab Intro sprites (romfs:/gfx/lab_bg.t3x, lab_intro.t3x & lab_portraits.t3x)
     C2D_Sprite sprLabBg{};
     C2D_Sprite sprBotScanlines{};
     C2D_Sprite sprDialogueBox{};
     C2D_Sprite sprNameTag{};
     C2D_Sprite sprChoiceFrame{};
-    C2D_Sprite sprProfPoses[12]{}; // All 12 static Prof. PJ expressions (1 per dialogue line)
+    C2D_Sprite sprProfPoses[12]{}; // All 12 static Prof. PJ expressions (romfs:/gfx/lab_portraits.t3x)
 
     // Official Pal Park Box Picker UI sprites (romfs:/gfx/box_picker.t3x)
     C2D_Sprite sprBoxPrev{};
@@ -128,12 +156,12 @@ struct PalParkUI3DS {
                         sampleRate = static_cast<u32>(fmt[4]) | (static_cast<u32>(fmt[5]) << 8) |
                                      (static_cast<u32>(fmt[6]) << 16) | (static_cast<u32>(fmt[7]) << 24);
                     }
-                    if (chunkSize > 16) std::fseek(f, static_cast<long>(chunkSize - 16), SEEK_CUR);
+                    if (chunkSize > 16) std::fseek(f, static_cast<long>((chunkSize - 16) + (chunkSize & 1)), SEEK_CUR);
                 } else if (ch[0] == 'd' && ch[1] == 'a' && ch[2] == 't' && ch[3] == 'a') {
                     dataSize = chunkSize;
                     break;
                 } else {
-                    std::fseek(f, static_cast<long>(chunkSize), SEEK_CUR);
+                    std::fseek(f, static_cast<long>(chunkSize + (chunkSize & 1)), SEEK_CUR);
                 }
             }
             if (dataSize > 0 && channels >= 1 && channels <= 2) {
@@ -568,43 +596,22 @@ struct PalParkUI3DS {
         return labExiting && labExitFrame >= 24.0f;
     }
 
-    void init() {
-        Result romfsResult = romfsInit();
-
-FILE* debugLog = std::fopen("sdmc:/PKMigrate_romfs_debug.txt", "w");
-
-if (debugLog) {
-    std::fprintf(debugLog, "RomFS mount result: 0x%08lX\n",
-                 static_cast<unsigned long>(romfsResult));
-
-    const char* paths[] = {
-        "romfs:/gfx/startup.t3x",
-        "romfs:/gfx/lab_bg.t3x",
-        "romfs:/gfx/lab_intro.t3x",
-        "romfs:/gfx/box_picker.t3x",
-        "romfs:/gfx/pokemon_sprites.t3x",
-        "romfs:/gfx/boxart.t3x",
-        "romfs:/bgm/lab_intro.wav",
-        "romfs:/sfx/press_start.wav"
-    };
-
-    for (const char* path : paths) {
-        FILE* test = std::fopen(path, "rb");
-        std::fprintf(debugLog, "%s : %s\n",
-                     path, test ? "FOUND" : "MISSING");
-
-        if (test) std::fclose(test);
+    void beginFrameText() {
+        if (dialogueBuf) {
+            C2D_TextBufClear(dialogueBuf);
+        }
     }
 
-    std::fclose(debugLog);
-}
+    void init() {
+        romfsInit();
         gfxInitDefault();
         C3D_Init(C3D_DEFAULT_CMDBUF_SIZE);
         C2D_Init(C2D_DEFAULT_MAX_OBJECTS);
         C2D_Prepare();
         topTarget = C2D_CreateScreenTarget(GFX_TOP, GFX_LEFT);
         botTarget = C2D_CreateScreenTarget(GFX_BOTTOM, GFX_LEFT);
-        dialogueBuf = C2D_TextBufNew(256);
+        dialogueBuf = C2D_TextBufNew(4096);
+        measureBuf  = C2D_TextBufNew(512);
         // Official Nintendo 3DS Console System Menu Shared Font (Fontworks FOT-Rodin / Rodin NTLG — nintendo_NTLG)
         u8 sysRegion = CFG_REGION_USA;
         if (R_SUCCEEDED(cfguInit())) {
@@ -613,50 +620,41 @@ if (debugLog) {
         }
         uiFont = C2D_FontLoadSystem(static_cast<CFG_Region>(sysRegion));
 
-        if (R_SUCCEEDED(ndspInit())) {
-            ndspSetOutputMode(NDSP_OUTPUT_STEREO);
-            ndspReady = true;
-            sfxPressStart.load("romfs:/sfx/press_start.wav");
-            sfxDialogueAdvance.load("romfs:/sfx/dialogue_advance.wav");
-            sfxPcOn.load("romfs:/sfx/pc_on.wav");
-            sfxPcOff.load("romfs:/sfx/pc_off.wav");
-            bgmLabIntro.load("romfs:/bgm/lab_intro.wav");
-        }
-
+        // Load all citro2d sprite sheets BEFORE audio buffers so GPU textures always get linear RAM priority
         startupSheet = C2D_SpriteSheetLoad("romfs:/gfx/startup.t3x");
-        if (startupSheet) {
-            C2D_SpriteFromSheet(&sprTopBg, startupSheet, startup_top_bg_400x240_idx);
+        if (startupSheet && C2D_SpriteSheetCount(startupSheet) >= COUNT_STARTUP_SHEET) {
+            C2D_SpriteFromSheet(&sprTopBg, startupSheet, IDX_STARTUP_TOP_BG);
             C2D_SpriteSetPos(&sprTopBg, 0.0f, 0.0f);
 
-            C2D_SpriteFromSheet(&sprBotBg, startupSheet, startup_bottom_bg_320x240_idx);
+            C2D_SpriteFromSheet(&sprBotBg, startupSheet, IDX_STARTUP_BOT_BG);
             C2D_SpriteSetPos(&sprBotBg, 0.0f, 0.0f);
 
             // PKMigrate logo native 535x178 -> scaled to 336x112 centered on the Bank-style green top screen
-            C2D_SpriteFromSheet(&sprLogo, startupSheet, startup_logo_title_idx);
+            C2D_SpriteFromSheet(&sprLogo, startupSheet, IDX_STARTUP_LOGO);
             C2D_SpriteSetCenter(&sprLogo, 0.5f, 0.0f);
             C2D_SpriteSetScale(&sprLogo, 0.628f, 0.628f);
 
             // Copyright native 600x180 -> scaled to 176x53 centered along bottom
-            C2D_SpriteFromSheet(&sprCopyright, startupSheet, startup_copyright_bar_idx);
+            C2D_SpriteFromSheet(&sprCopyright, startupSheet, IDX_STARTUP_COPYRIGHT);
             C2D_SpriteSetCenter(&sprCopyright, 0.5f, 1.0f);
             C2D_SpriteSetScale(&sprCopyright, 0.293f, 0.293f);
             C2D_SpriteSetPos(&sprCopyright, TOP_W * 0.5f, TOP_H + 6.0f);
 
             // PRESS START resized to 211x48 (scale 0.754) resting static below the Poké Ball at x=54..266, y=169..217
-            C2D_SpriteFromSheet(&sprPressStart, startupSheet, startup_btn_press_start_idx);
+            C2D_SpriteFromSheet(&sprPressStart, startupSheet, IDX_STARTUP_PRESS_START);
             C2D_SpriteSetCenter(&sprPressStart, 0.5f, 0.5f);
             C2D_SpriteSetScale(&sprPressStart, 0.754f, 0.754f);
             C2D_SpriteSetPos(&sprPressStart, BOT_W * 0.5f, 193.0f);
 
             // Pokémon Bank–style drifting square pixel tile (32x32)
-            C2D_SpriteFromSheet(&sprBankTile, startupSheet, startup_bank_pixel_tile_idx);
+            C2D_SpriteFromSheet(&sprBankTile, startupSheet, IDX_STARTUP_BANK_TILE);
             C2D_SpriteSetCenter(&sprBankTile, 0.5f, 0.5f);
         }
 
         labBgSheet = C2D_SpriteSheetLoad("romfs:/gfx/lab_bg.t3x");
-        if (labBgSheet) {
+        if (labBgSheet && C2D_SpriteSheetCount(labBgSheet) > IDX_LAB_BG_HD) {
             // HD 2x supersampled (800x480) Laboratory backdrop scaled crisply to 400x240 with GPU linear filtering
-            C2D_SpriteFromSheet(&sprLabBg, labBgSheet, lab_bg_lab_bg_hd_800x480_idx);
+            C2D_SpriteFromSheet(&sprLabBg, labBgSheet, IDX_LAB_BG_HD);
             C2D_SpriteSetPos(&sprLabBg, 0.0f, 0.0f);
             C2D_SpriteSetScale(
                 &sprLabBg,
@@ -669,37 +667,26 @@ if (debugLog) {
         }
 
         labSheet = C2D_SpriteSheetLoad("romfs:/gfx/lab_intro.t3x");
-        if (labSheet) {
-            C2D_SpriteFromSheet(&sprBotScanlines, labSheet, lab_intro_bottom_green_scanlines_320x240_idx);
+        if (labSheet && C2D_SpriteSheetCount(labSheet) >= COUNT_LAB_INTRO_SHEET) {
+            C2D_SpriteFromSheet(&sprBotScanlines, labSheet, IDX_LAB_BOT_SCANLINES);
             C2D_SpriteSetPos(&sprBotScanlines, 0.0f, 0.0f);
 
-            C2D_SpriteFromSheet(&sprDialogueBox, labSheet, lab_intro_dialogue_box_light_green_400x66_idx);
+            C2D_SpriteFromSheet(&sprDialogueBox, labSheet, IDX_LAB_DIALOGUE_BOX);
             C2D_SpriteSetPos(&sprDialogueBox, 0.0f, 174.0f);
             C2D_SpriteSetScale(&sprDialogueBox, 1.0f, 1.0f);
 
-            C2D_SpriteFromSheet(&sprNameTag, labSheet, lab_intro_name_tag_green_idx);
+            C2D_SpriteFromSheet(&sprNameTag, labSheet, IDX_LAB_NAME_TAG);
             C2D_SpriteSetPos(&sprNameTag, 12.0f, 156.0f);
             C2D_SpriteSetScale(&sprNameTag, 0.45f, 0.56f);
 
-            // Square green chamfered choice menu frame is 9-sliced dynamically in drawChoiceFrame9Slice()
-            C2D_SpriteFromSheet(&sprChoiceFrame, labSheet, lab_intro_choice_frame_square_256x256_idx);
+            // Square green chamfered choice menu frame is 9-sliced dynamically in drawLabIntro()
+            C2D_SpriteFromSheet(&sprChoiceFrame, labSheet, IDX_LAB_CHOICE_FRAME);
+        }
 
-            const size_t poseIds[12] = {
-                lab_intro_prof_pj_neutral_idx,
-                lab_intro_prof_pj_happy_idx,
-                lab_intro_prof_pj_talking_a_idx,
-                lab_intro_prof_pj_talking_b_idx,
-                lab_intro_prof_pj_surprised_idx,
-                lab_intro_prof_pj_thinking_idx,
-                lab_intro_prof_pj_excited_idx,
-                lab_intro_prof_pj_confident_idx,
-                lab_intro_prof_pj_calm_idx,
-                lab_intro_prof_pj_concerned_idx,
-                lab_intro_prof_pj_serious_idx,
-                lab_intro_prof_pj_apologetic_idx,
-            };
-            for (int i = 0; i < 12; ++i) {
-                C2D_SpriteFromSheet(&sprProfPoses[i], labSheet, poseIds[i]);
+        labPortraitsSheet = C2D_SpriteSheetLoad("romfs:/gfx/lab_portraits.t3x");
+        if (labPortraitsSheet && C2D_SpriteSheetCount(labPortraitsSheet) >= COUNT_LAB_PORTRAITS) {
+            for (size_t i = 0; i < COUNT_LAB_PORTRAITS; ++i) {
+                C2D_SpriteFromSheet(&sprProfPoses[i], labPortraitsSheet, i);
                 C2D_SpriteSetCenter(&sprProfPoses[i], 0.5f, 1.0f);
                 C2D_SpriteSetPos(&sprProfPoses[i], 316.0f, 223.0f);
                 C2D_SpriteSetScale(&sprProfPoses[i], 1.0f, 1.0f);
@@ -707,24 +694,24 @@ if (debugLog) {
         }
 
         boxPickerSheet = C2D_SpriteSheetLoad("romfs:/gfx/box_picker.t3x");
-        if (boxPickerSheet) {
-            C2D_SpriteFromSheet(&sprBoxPrev, boxPickerSheet, box_picker_box_btn_prev_idx);
+        if (boxPickerSheet && C2D_SpriteSheetCount(boxPickerSheet) >= COUNT_BOX_PICKER_SHEET) {
+            C2D_SpriteFromSheet(&sprBoxPrev, boxPickerSheet, IDX_BOX_BTN_PREV);
             C2D_SpriteSetPos(&sprBoxPrev, 8.0f, 6.0f);
 
-            C2D_SpriteFromSheet(&sprBoxNext, boxPickerSheet, box_picker_box_btn_next_idx);
+            C2D_SpriteFromSheet(&sprBoxNext, boxPickerSheet, IDX_BOX_BTN_NEXT);
             C2D_SpriteSetPos(&sprBoxNext, 184.0f, 6.0f);
 
-            C2D_SpriteFromSheet(&sprBoxSlot, boxPickerSheet, box_picker_box_slot_44x44_idx);
+            C2D_SpriteFromSheet(&sprBoxSlot, boxPickerSheet, IDX_BOX_SLOT_44);
 
-            C2D_SpriteFromSheet(&sprBoxSignalRing, boxPickerSheet, box_picker_box_signal_ring_idx);
+            C2D_SpriteFromSheet(&sprBoxSignalRing, boxPickerSheet, IDX_BOX_SIGNAL_RING);
             C2D_SpriteSetCenter(&sprBoxSignalRing, 0.5f, 0.5f);
 
-            C2D_SpriteFromSheet(&sprBoxCursor, boxPickerSheet, box_picker_box_cursor_idx);
+            C2D_SpriteFromSheet(&sprBoxCursor, boxPickerSheet, IDX_BOX_CURSOR);
 
-            C2D_SpriteFromSheet(&sprBoxMigrate, boxPickerSheet, box_picker_box_btn_migrate_idx);
+            C2D_SpriteFromSheet(&sprBoxMigrate, boxPickerSheet, IDX_BOX_BTN_MIGRATE);
             C2D_SpriteSetPos(&sprBoxMigrate, 214.0f, 212.0f);
 
-            C2D_SpriteFromSheet(&sprBoxClear, boxPickerSheet, box_picker_box_btn_clear_idx);
+            C2D_SpriteFromSheet(&sprBoxClear, boxPickerSheet, IDX_BOX_BTN_CLEAR);
             C2D_SpriteSetPos(&sprBoxClear, 214.0f, 212.0f);
         }
 
@@ -757,6 +744,17 @@ if (debugLog) {
                 C2D_SpriteSetCenter(&sprTransferVanishRing, 0.5f, 0.5f);
             }
         }
+
+        // Initialize NDSP audio after sprite sheets (requires IORegisterMapping 1ff50000-1ff57fff / 1ff70000-1ff77fff in .cia RSF)
+        if (R_SUCCEEDED(ndspInit())) {
+            ndspSetOutputMode(NDSP_OUTPUT_STEREO);
+            ndspReady = true;
+            sfxPressStart.load("romfs:/sfx/press_start.wav");
+            sfxDialogueAdvance.load("romfs:/sfx/dialogue_advance.wav");
+            sfxPcOn.load("romfs:/sfx/pc_on.wav");
+            sfxPcOff.load("romfs:/sfx/pc_off.wav");
+            bgmLabIntro.load("romfs:/bgm/lab_intro.wav");
+        }
     }
 
     void resetTitleAnimation() {
@@ -781,6 +779,10 @@ if (debugLog) {
             C2D_FontFree(uiFont);
             uiFont = nullptr;
         }
+        if (measureBuf) {
+            C2D_TextBufDelete(measureBuf);
+            measureBuf = nullptr;
+        }
         if (dialogueBuf) {
             C2D_TextBufDelete(dialogueBuf);
             dialogueBuf = nullptr;
@@ -796,6 +798,10 @@ if (debugLog) {
         if (boxPickerSheet) {
             C2D_SpriteSheetFree(boxPickerSheet);
             boxPickerSheet = nullptr;
+        }
+        if (labPortraitsSheet) {
+            C2D_SpriteSheetFree(labPortraitsSheet);
+            labPortraitsSheet = nullptr;
         }
         if (labSheet) {
             C2D_SpriteSheetFree(labSheet);
@@ -858,15 +864,15 @@ if (debugLog) {
         return { TouchHit::None, -1 };
     }
 
-    // Measure rendered pixel width of a string using the active 3DS font (BCFNT or system font)
+    // Measure rendered pixel width of a string using dedicated scratch measureBuf (never touches drawn dialogueBuf)
     float measureTextWidth(const char* text, float scale) {
-        if (!dialogueBuf || !text || !text[0]) return 0.0f;
-        C2D_TextBufClear(dialogueBuf);
+        if (!measureBuf || !text || !text[0]) return 0.0f;
+        C2D_TextBufClear(measureBuf);
         C2D_Text tmpTxt;
         if (uiFont) {
-            C2D_TextFontParse(&tmpTxt, uiFont, dialogueBuf, text);
+            C2D_TextFontParse(&tmpTxt, uiFont, measureBuf, text);
         } else {
-            C2D_TextParse(&tmpTxt, dialogueBuf, text);
+            C2D_TextParse(&tmpTxt, measureBuf, text);
         }
         float outW = 0.0f, outH = 0.0f;
         C2D_TextGetDimensions(&tmpTxt, scale, scale, &outW, &outH);
@@ -1278,12 +1284,14 @@ if (debugLog) {
         C2D_TargetClear(topTarget, C2D_Color32(9, 13, 22, 255));
         C2D_SceneBegin(topTarget);
         {
-            if (labBgSheet) {
+            if (labBgSheet && C2D_SpriteSheetCount(labBgSheet) > IDX_LAB_BG_HD) {
                 C2D_DrawSprite(&sprLabBg);
             }
-            if (labSheet) {
+            if (labPortraitsSheet && C2D_SpriteSheetCount(labPortraitsSheet) >= COUNT_LAB_PORTRAITS) {
                 C2D_SpriteSetPos(&sprProfPoses[poseIdx % 12], profX, 223.0f);
                 C2D_DrawSprite(&sprProfPoses[poseIdx % 12]);
+            }
+            if (labSheet && C2D_SpriteSheetCount(labSheet) >= COUNT_LAB_INTRO_SHEET) {
                 C2D_SpriteSetPos(&sprDialogueBox, 0.0f, 174.0f + dlgOffsetY);
                 C2D_DrawSprite(&sprDialogueBox);
                 C2D_SpriteSetPos(&sprNameTag, 12.0f, 156.0f + dlgOffsetY);
@@ -1291,7 +1299,7 @@ if (debugLog) {
             }
 
             // Tight-Fit 9-Sliced Square Green Top-Screen Choice Window — red left arrow only, no highlight, no divider
-            if (hasTopChoiceWindow && dialogueBuf) {
+            if (hasTopChoiceWindow && dialogueBuf && measureBuf) {
                 const char* cLabels[2] = { "", "" };
                 if (labScript == LabScript::Script5Begin) { cLabels[0] = "Let's go!"; cLabels[1] = "Care to explain it again?"; }
                 else if (labScript == LabScript::Script10ConfirmGames) { cLabels[0] = "Yes! That's right!"; cLabels[1] = "No, let me change them."; }
@@ -1302,10 +1310,10 @@ if (debugLog) {
                 float maxTextW = 0.0f;
                 float rowH = 14.0f;
                 for (int i = 0; i < 2; ++i) {
-                    C2D_TextBufClear(dialogueBuf);
+                    C2D_TextBufClear(measureBuf);
                     C2D_Text measureTxt;
-                    if (uiFont) C2D_TextFontParse(&measureTxt, uiFont, dialogueBuf, cLabels[i]);
-                    else C2D_TextParse(&measureTxt, dialogueBuf, cLabels[i]);
+                    if (uiFont) C2D_TextFontParse(&measureTxt, uiFont, measureBuf, cLabels[i]);
+                    else C2D_TextParse(&measureTxt, measureBuf, cLabels[i]);
                     float tw = 0.0f, th = 0.0f;
                     C2D_TextGetDimensions(&measureTxt, choiceScale, choiceScale, &tw, &th);
                     if (tw > maxTextW) maxTextW = tw;
@@ -1319,8 +1327,8 @@ if (debugLog) {
                 float boxX = 12.0f;
                 float boxY = 138.0f - boxH;
 
-                if (labSheet) {
-                    C2D_Image img = C2D_SpriteSheetGetImage(labSheet, lab_intro_choice_frame_square_256x256_idx);
+                if (labSheet && C2D_SpriteSheetCount(labSheet) > IDX_LAB_CHOICE_FRAME) {
+                    C2D_Image img = C2D_SpriteSheetGetImage(labSheet, IDX_LAB_CHOICE_FRAME);
                     float c = 11.0f;
                     if (c > boxW * 0.45f) c = boxW * 0.45f;
                     if (c > boxH * 0.45f) c = boxH * 0.45f;
@@ -1364,7 +1372,6 @@ if (debugLog) {
                             0.48f
                         );
                     }
-                    C2D_TextBufClear(dialogueBuf);
                     C2D_Text optTxt;
                     if (uiFont) C2D_TextFontParse(&optTxt, uiFont, dialogueBuf, cLabels[i]);
                     else C2D_TextParse(&optTxt, dialogueBuf, cLabels[i]);
@@ -1388,7 +1395,6 @@ if (debugLog) {
                 );
             }
             if (dialogueBuf) {
-                C2D_TextBufClear(dialogueBuf);
                 C2D_Text nameTxt, bodyTxt;
                 constexpr float bodyScale = 0.54f;
                 float bodyY = 182.0f + dlgOffsetY;
@@ -1436,7 +1442,6 @@ if (debugLog) {
                 float capX = (BOT_W - capW) * 0.5f;
                 float capY = 166.0f;
                 u8 pulseAlpha = static_cast<u8>(220.0f + 35.0f * std::sin(labScanTicks * 0.10f));
-                C2D_TextBufClear(dialogueBuf);
                 C2D_Text capTxt;
                 if (uiFont) C2D_TextFontParse(&capTxt, uiFont, dialogueBuf, scanCaption);
                 else C2D_TextParse(&capTxt, dialogueBuf, scanCaption);
@@ -1474,7 +1479,6 @@ if (debugLog) {
                     float nw = measureTextWidth(stagedPreviewNames[i], nameScale);
                     float nx = cx - nw * 0.5f;
                     float ny = cy + 30.0f;
-                    C2D_TextBufClear(dialogueBuf);
                     C2D_Text nameTxt;
                     if (uiFont) C2D_TextFontParse(&nameTxt, uiFont, dialogueBuf, stagedPreviewNames[i]);
                     else C2D_TextParse(&nameTxt, dialogueBuf, stagedPreviewNames[i]);
@@ -1532,7 +1536,6 @@ if (debugLog) {
                         float nw = measureTextWidth(stagedPreviewNames[i], nameScale);
                         float nx = cx - nw * 0.5f;
                         float ny = cy + 30.0f;
-                        C2D_TextBufClear(dialogueBuf);
                         C2D_Text nameTxt;
                         if (uiFont) C2D_TextFontParse(&nameTxt, uiFont, dialogueBuf, stagedPreviewNames[i]);
                         else C2D_TextParse(&nameTxt, dialogueBuf, stagedPreviewNames[i]);
@@ -1636,7 +1639,6 @@ if (debugLog) {
             // Locked / Pal Park Full ribbon on NDS save cards
             if (isNds && safeCur >= 0 && safeCur < 5 && !ndsRequirementsMet[safeCur]) {
                 C2D_DrawRectSolid(bx, by + bSize - 18.0f, 0.42f, bSize, 18.0f, C2D_Color32(217, 119, 6, 238));
-                C2D_TextBufClear(dialogueBuf);
                 C2D_Text lockTxt;
                 if (uiFont) C2D_TextFontParse(&lockTxt, uiFont, dialogueBuf, "LOCKED");
                 else C2D_TextParse(&lockTxt, dialogueBuf, "LOCKED");
@@ -1644,7 +1646,6 @@ if (debugLog) {
                 C2D_DrawText(&lockTxt, C2D_WithColor, bx + bSize * 0.28f, by + bSize - 15.0f, 0.45f, 0.38f, 0.38f, CLR_WHITE);
             } else if (isNds && safeCur >= 0 && safeCur < 5 && ndsPalParkOccupied[safeCur]) {
                 C2D_DrawRectSolid(bx, by + bSize - 18.0f, 0.42f, bSize, 18.0f, C2D_Color32(225, 29, 72, 238));
-                C2D_TextBufClear(dialogueBuf);
                 C2D_Text fullTxt;
                 if (uiFont) C2D_TextFontParse(&fullTxt, uiFont, dialogueBuf, "PAL PARK FULL");
                 else C2D_TextParse(&fullTxt, dialogueBuf, "PAL PARK FULL");
@@ -1669,7 +1670,6 @@ if (debugLog) {
             float pillX = (BOT_W - pillW) * 0.5f;
             float otX = (BOT_W - otW) * 0.5f;
             C2D_DrawRectSolid(pillX, 176.0f + pillRiseY, 0.30f, pillW, 26.0f, C2D_Color32(255, 255, 255, 240));
-            C2D_TextBufClear(dialogueBuf);
             C2D_Text otTxt;
             if (uiFont) C2D_TextFontParse(&otTxt, uiFont, dialogueBuf, curOtId);
             else C2D_TextParse(&otTxt, dialogueBuf, curOtId);
@@ -1815,7 +1815,6 @@ if (debugLog) {
             constexpr float boxScale = 0.46f;
             float bw = measureTextWidth(boxTitle, boxScale);
             float bx = 36.0f + (144.0f - bw) * 0.5f;
-            C2D_TextBufClear(dialogueBuf);
             C2D_Text boxTxt;
             if (uiFont) C2D_TextFontParse(&boxTxt, uiFont, dialogueBuf, boxTitle);
             else C2D_TextParse(&boxTxt, dialogueBuf, boxTitle);
@@ -1905,7 +1904,6 @@ if (debugLog) {
                 std::snprintf(infoLine, sizeof(infoLine), "BOX %d  SLOT %d (EMPTY)", activeBox + 1, focusedSlot + 1);
                 infoClr = C2D_Color32(203, 213, 225, 235);
             }
-            C2D_TextBufClear(dialogueBuf);
             C2D_Text infoTxt;
             if (uiFont) C2D_TextFontParse(&infoTxt, uiFont, dialogueBuf, infoLine);
             else C2D_TextParse(&infoTxt, dialogueBuf, infoLine);
@@ -1949,7 +1947,6 @@ if (debugLog) {
             C2D_DrawRectSolid(214.0f, 212.0f, 0.18f, 98.0f, 22.0f, stagedCount == 6 ? CLR_EMERALD : CLR_INFOBAR);
         }
         if (dialogueBuf) {
-            C2D_TextBufClear(dialogueBuf);
             C2D_Text btnTxt;
             const char* btnLabel = (stagedCount == 6) ? "MIGRATE" : "CLEAR";
             if (uiFont) C2D_TextFontParse(&btnTxt, uiFont, dialogueBuf, btnLabel);
@@ -2054,13 +2051,15 @@ if (debugLog) {
     void drawTopMonitor(int stagedCount) {
         C2D_TargetClear(topTarget, C2D_Color32(9, 13, 22, 255));
         C2D_SceneBegin(topTarget);
-        if (labBgSheet) {
+        if (labBgSheet && C2D_SpriteSheetCount(labBgSheet) > IDX_LAB_BG_HD) {
             C2D_DrawSprite(&sprLabBg);
         }
-        if (labSheet) {
+        if (labPortraitsSheet && C2D_SpriteSheetCount(labPortraitsSheet) >= COUNT_LAB_PORTRAITS) {
             int poseIdx = (stagedCount >= 6) ? 7 : 5;
             C2D_SpriteSetPos(&sprProfPoses[poseIdx], 316.0f, 223.0f);
             C2D_DrawSprite(&sprProfPoses[poseIdx]);
+        }
+        if (labSheet && C2D_SpriteSheetCount(labSheet) >= COUNT_LAB_INTRO_SHEET) {
             C2D_SpriteSetPos(&sprDialogueBox, 0.0f, 174.0f);
             C2D_DrawSprite(&sprDialogueBox);
             C2D_SpriteSetPos(&sprNameTag, 12.0f, 156.0f);
@@ -2076,7 +2075,6 @@ if (debugLog) {
             }
             wrapDialogueToWidth(prompt, wrappedPrompt, sizeof(wrappedPrompt), 374.0f, 0.54f);
 
-            C2D_TextBufClear(dialogueBuf);
             C2D_Text nameTxt, bodyTxt;
             if (uiFont) {
                 C2D_TextFontParse(&nameTxt, uiFont, dialogueBuf, "Prof. PJ");
