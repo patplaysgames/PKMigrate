@@ -23,6 +23,7 @@ AccessControlInfo:
   IdealProcessor                : 0
   AffinityMask                  : 1
   Priority                      : 16
+  HandleTableSize               : 0x200
   MaxCpu                        : 0x9E
   CoreVersion                   : 2
   DescVersion                   : 2
