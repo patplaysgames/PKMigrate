@@ -17,12 +17,13 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install build utilities (ImageMagick, makerom, bannertool)
+
+      - name: Install build utilities (ImageMagick, makerom, bannertool, 3dstool)
         run: |
           apt-get update && apt-get install -y --no-install-recommends \
             imagemagick python3 curl unzip ca-certificates
           mkdir -p /usr/local/bin
-          # Fetch makerom (Project_CTR) & bannertool releases for .cia packaging
+
           # Install makerom v0.18.4
           curl -fsSL -o /tmp/makerom.zip \
             "https://github.com/3DSGuy/Project_CTR/releases/download/makerom-v0.18.4/makerom-v0.18.4-ubuntu_x86_64.zip"
@@ -36,15 +37,21 @@ jobs:
             'linux-x86_64/bannertool' -d /usr/local/bin
           chmod +x /usr/local/bin/bannertool
 
+          # Install 3dstool v1.2.6
+          curl -fsSL -o /tmp/3dstool.tar.gz \
+            "https://github.com/dnasdw/3dstool/releases/download/v1.2.6/3dstool_linux_x86_64.tar.gz"
+          tar -xzf /tmp/3dstool.tar.gz -C /tmp
+          install -m 755 /tmp/3dstool /usr/local/bin/3dstool  
+
           # Verify installations
           echo "===== VERIFY BUILD TOOLS ====="
           command -v makerom
           command -v bannertool
+          command -v 3dstool
           test -x /usr/local/bin/makerom
           test -x /usr/local/bin/bannertool
-          echo "makerom installed successfully"
-          echo "bannertool installed successfully"
-
+          test -x /usr/local/bin/3dstool
+          echo "All packaging tools installed successfully"
 
       - name: Compile PKMigrate.3dsx (with RomFS gfx/*.t3x & audio)
         run: |
@@ -52,10 +59,11 @@ jobs:
 
       - name: Package PKMigrate.cia (HOME Menu Installable)
         run: |
-          if command -v makerom >/dev/null 2>&1 && command -v bannertool >/dev/null 2>&1; then
+          if command -v makerom >/dev/null 2>&1 && command -v bannertool >/dev/null 2>&1 && command -v 3dstool >/dev/null 2>&1; then
             make cia
           else
-            echo "makerom or bannertool not found; skipping .cia step."
+            echo "ERROR: makerom, bannertool, or 3dstool is missing."
+            exit 1
           fi
 
       - name: Upload 3DS Build Artifacts
