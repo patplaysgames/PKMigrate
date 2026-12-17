@@ -91,7 +91,7 @@ gfx_atlas:
 
 $(BUILD): check_icon gfx_atlas
 	@[ -d $@ ] || mkdir -p $@
-	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
+	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile $(OUTPUT).3dsx
 
 cia: all
 	@echo "Preparing 3DS HOME Menu 256x128 banner & 48x48 icon..."
