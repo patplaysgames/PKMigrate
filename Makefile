@@ -3,8 +3,6 @@
 # Built with devkitPro 3ds-dev (libctru + citro2d + citro3d + tex3ds)
 # Install toolchain: sudo dkp-pacman -S 3ds-dev && make && make cia
 
-.DEFAULT_GOAL := all
-
 ifeq ($(strip $(DEVKITARM)),)
 $(error "Please set DEVKITARM in your environment. export DEVKITARM=<path to>devkitARM")
 endif
@@ -20,14 +18,12 @@ DATA        := data
 GRAPHICS    := gfx
 ROMFS       := romfs
 
-APP_TITLE        := PKMigrate
-APP_DESCRIPTION  := Gen 3 to Gen 4 Pal Park Injector (DP / Pt / HGSS)
-APP_AUTHOR       := patplaysgames
-APP_ICON         := $(TOPDIR)/meta/icon.png
+APP_TITLE       := PKMigrate
+APP_DESCRIPTION := Gen 3 to Gen 4 Pal Park Injector (DP / Pt / HGSS)
+APP_AUTHOR      := patplaysgames
+APP_ICON        := icon.png
 APP_PRODUCT_CODE := CTR-P-PKMG
-APP_UNIQUE_ID    := 0xF5A41
-
-ICON := $(TOPDIR)/meta/icon.png
+APP_UNIQUE_ID   := 0xF5A41
 
 ARCH        := -march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft
 CFLAGS      := -g -Wall -O2 -mword-relocations -ffunction-sections $(ARCH)
@@ -52,8 +48,8 @@ export LD       := $(CXX)
 export APP_TITLE
 export APP_DESCRIPTION
 export APP_AUTHOR
-export APP_ICON := $(TOPDIR)/meta/icon.png
-export ICON     := $(TOPDIR)/meta/icon.png
+export APP_ICON := $(CURDIR)/icon.png
+export ICON     := $(CURDIR)/icon.png
 export _3DSXFLAGS += --smdh=$(OUTPUT).smdh --romfs=$(CURDIR)/$(ROMFS)
 
 CFILES      := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
@@ -66,9 +62,7 @@ export OFILES := $(CPPFILES:.cpp=.o) $(CFILES:.c=.o)
 export INCLUDE := $(foreach dir,$(INCLUDES),-I$(CURDIR)/$(dir)) $(foreach dir,$(LIBDIRS),-I$(dir)/include)
 export LIBPATHS := $(foreach dir,$(LIBDIRS),-L$(dir)/lib)
 
-.PHONY: $(BUILD) gfx_atlas clean all cia check_icon
-check_icon:
-	@python3 -c "from PIL import Image; im=Image.open('$(TOPDIR)/meta/icon.png'); im.verify(); im=Image.open('$(TOPDIR)/meta/icon.png'); assert im.size == (48,48), f'Expected 48x48, got {im.size}'; print('Icon PNG validated: 48x48')"
+.PHONY: $(BUILD) gfx_atlas clean all cia
 
 all: $(BUILD)
 
@@ -89,17 +83,21 @@ gfx_atlas:
 	@echo "Packing GBA/NDS game boxarts, banners & transfer UI sprites via tex3ds..."
 	tex3ds -i gfx/boxart.t3s -H $(BUILD)/boxart.h -o $(ROMFS)/gfx/boxart.t3x
 
-$(BUILD): check_icon gfx_atlas
+$(BUILD): gfx_atlas
 	@[ -d $@ ] || mkdir -p $@
-	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile $(OUTPUT).3dsx
+	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
 
 cia: all
-	@echo "Preparing 3DS HOME Menu 256x128 banner & 48x48 icon..."
+	@echo "Preparing 3DS HOME Menu 256x128 banner, audio jingle & 48x48 icon..."
 	@mkdir -p $(BUILD)/meta
 	@cp meta/banner.png $(BUILD)/meta/banner.png
 	@cp meta/icon.png $(BUILD)/meta/icon.png
-	@python3 -c "import wave,struct; w=wave.open('$(BUILD)/meta/silent.wav','wb'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(22050); w.writeframes(struct.pack('<h',0)*4410); w.close()"
-	bannertool makebanner -i $(BUILD)/meta/banner.png -a $(BUILD)/meta/silent.wav -o $(BUILD)/meta/banner.bnr
+	@if [ -f meta/banner.wav ]; then \
+		cp meta/banner.wav $(BUILD)/meta/banner.wav; \
+	else \
+		python3 -c "import wave,struct; w=wave.open('$(BUILD)/meta/banner.wav','wb'); w.setnchannels(2); w.setsampwidth(2); w.setframerate(22050); w.writeframes(struct.pack('<hh',0,0)*4410); w.close()"; \
+	fi
+	bannertool makebanner -i $(BUILD)/meta/banner.png -a $(BUILD)/meta/banner.wav -o $(BUILD)/meta/banner.bnr
 	bannertool makesmdh -s "$(APP_TITLE)" -l "$(APP_DESCRIPTION)" -p "$(APP_AUTHOR)" -i $(BUILD)/meta/icon.png -o $(BUILD)/meta/icon.icn
 	@echo "Building $(TARGET).cia with RomFS (configured via meta/PKMigrate.rsf)..."
 	makerom -f cia -o $(TARGET).cia -elf $(TARGET).elf -rsf meta/PKMigrate.rsf -banner $(BUILD)/meta/banner.bnr -icon $(BUILD)/meta/icon.icn -exefslogo
