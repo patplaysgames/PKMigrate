@@ -10,6 +10,9 @@ endif
 TOPDIR ?= $(CURDIR)
 include $(DEVKITARM)/3ds_rules
 
+# Use devkitPro's configured C++ compiler for linking
+export LD := $(CXX)
+
 TARGET      := PKMigrate
 BUILD       := build
 SOURCES     := source
