@@ -30,6 +30,7 @@ AccessControlInfo:
   ReleaseKernelMinor            : "33"
   UseExtSaveData                : false
   MemoryType                    : Application
+  HandleTableSize               : 0x200
   SystemMode                    : 64MB
   SystemModeExt                 : Legacy
   CpuSpeed                      : 268MHz
