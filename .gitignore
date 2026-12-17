@@ -1,0 +1,17 @@
+# Build artifacts
+build/
+romfs/gfx/*.t3x
+*.3dsx
+*.cia
+*.elf
+*.smdh
+*.bnr
+*.icn
+*.map
+*.o
+*.d
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
