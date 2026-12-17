@@ -398,7 +398,6 @@ int main(int argc, char* argv[]) {
             }
         }
 
-        ui.updateAudio();
         ui.beginFrameText();
         C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
         if (stage == AppStage::StartupTitle) {
