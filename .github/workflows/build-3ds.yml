@@ -20,7 +20,7 @@ jobs:
       - name: Install build utilities (ImageMagick, makerom, bannertool, 3dstool)
         run: |
           apt-get update && apt-get install -y --no-install-recommends \
-            imagemagick python3 curl unzip ca-certificates
+            imagemagick python3 python3-pil curl unzip ca-certificates
           mkdir -p /usr/local/bin
 
           # Install makerom v0.18.4
