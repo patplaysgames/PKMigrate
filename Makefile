@@ -18,12 +18,14 @@ DATA        := data
 GRAPHICS    := gfx
 ROMFS       := romfs
 
-APP_TITLE       := PKMigrate
-APP_DESCRIPTION := Gen 3 to Gen 4 Pal Park Injector (DP / Pt / HGSS)
-APP_AUTHOR      := patplaysgames
-APP_ICON        := icon.png
+APP_TITLE        := PKMigrate
+APP_DESCRIPTION  := Gen 3 to Gen 4 Pal Park Injector (DP / Pt / HGSS)
+APP_AUTHOR       := patplaysgames
+APP_ICON         := $(TOPDIR)/meta/icon.png
 APP_PRODUCT_CODE := CTR-P-PKMG
-APP_UNIQUE_ID   := 0xF5A41
+APP_UNIQUE_ID    := 0xF5A41
+
+ICON := $(TOPDIR)/meta/icon.png
 
 ARCH        := -march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft
 CFLAGS      := -g -Wall -O2 -mword-relocations -ffunction-sections $(ARCH)
@@ -48,8 +50,8 @@ export LD       := $(CXX)
 export APP_TITLE
 export APP_DESCRIPTION
 export APP_AUTHOR
-export APP_ICON := $(CURDIR)/icon.png
-export ICON     := $(CURDIR)/icon.png
+export APP_ICON := $(TOPDIR)/meta/icon.png
+export ICON     := $(TOPDIR)/meta/icon.png
 export _3DSXFLAGS += --smdh=$(OUTPUT).smdh --romfs=$(CURDIR)/$(ROMFS)
 
 CFILES      := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
@@ -62,7 +64,9 @@ export OFILES := $(CPPFILES:.cpp=.o) $(CFILES:.c=.o)
 export INCLUDE := $(foreach dir,$(INCLUDES),-I$(CURDIR)/$(dir)) $(foreach dir,$(LIBDIRS),-I$(dir)/include)
 export LIBPATHS := $(foreach dir,$(LIBDIRS),-L$(dir)/lib)
 
-.PHONY: $(BUILD) gfx_atlas clean all cia
+.PHONY: $(BUILD) gfx_atlas clean all cia check_icon
+check_icon:
+	@python3 -c "from PIL import Image; im=Image.open('$(TOPDIR)/meta/icon.png'); im.verify(); im=Image.open('$(TOPDIR)/meta/icon.png'); assert im.size == (48,48), f'Expected 48x48, got {im.size}'; print('Icon PNG validated: 48x48')"
 
 all: $(BUILD)
 
@@ -83,7 +87,7 @@ gfx_atlas:
 	@echo "Packing GBA/NDS game boxarts, banners & transfer UI sprites via tex3ds..."
 	tex3ds -i gfx/boxart.t3s -H $(BUILD)/boxart.h -o $(ROMFS)/gfx/boxart.t3x
 
-$(BUILD): gfx_atlas
+$(BUILD): check_icon gfx_atlas
 	@[ -d $@ ] || mkdir -p $@
 	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
 
