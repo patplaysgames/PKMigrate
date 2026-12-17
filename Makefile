@@ -91,7 +91,7 @@ $(BUILD): gfx_atlas
 	@echo "Checking PKMigrate SMDH icon..."
 	@echo "APP_ICON=$(APP_ICON)"
 	@test -f "$(APP_ICON)" || (echo "ERROR: Missing icon!" && exit 1)
-	@file "$(APP_ICON)"
+	@python3 -c "import struct; p='$(APP_ICON)'; f=open(p,'rb'); d=f.read(24); assert d[:8] == b'\x89PNG\r\n\x1a\n', 'Invalid PNG signature'; w,h=struct.unpack('>II',d[16:24]); print(f'PNG verified: {w}x{h}')"
 	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
 
 cia: all
