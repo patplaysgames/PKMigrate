@@ -17,7 +17,6 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-
       - name: Install build utilities (ImageMagick, makerom, bannertool, 3dstool)
         run: |
           apt-get update && apt-get install -y --no-install-recommends \
@@ -41,7 +40,7 @@ jobs:
           curl -fsSL -o /tmp/3dstool.tar.gz \
             "https://github.com/dnasdw/3dstool/releases/download/v1.2.6/3dstool_linux_x86_64.tar.gz"
           tar -xzf /tmp/3dstool.tar.gz -C /tmp
-          install -m 755 /tmp/3dstool /usr/local/bin/3dstool  
+          install -m 755 /tmp/3dstool /usr/local/bin/3dstool
 
           # Verify installations
           echo "===== VERIFY BUILD TOOLS ====="
@@ -56,11 +55,16 @@ jobs:
       - name: Compile PKMigrate.3dsx (with RomFS gfx/*.t3x & audio)
         run: |
           make -j$(nproc)
+          test -f PKMigrate.3dsx
+          ls -lh PKMigrate.3dsx romfs/gfx/*.t3x
+          test "$(stat -c%s PKMigrate.3dsx)" -gt 1048576
 
       - name: Package PKMigrate.cia (HOME Menu Installable)
         run: |
           if command -v makerom >/dev/null 2>&1 && command -v bannertool >/dev/null 2>&1 && command -v 3dstool >/dev/null 2>&1; then
             make cia
+            test -f PKMigrate.cia
+            ls -lh PKMigrate.cia
           else
             echo "ERROR: makerom, bannertool, or 3dstool is missing."
             exit 1
