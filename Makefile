@@ -21,7 +21,7 @@ ROMFS       := romfs
 APP_TITLE       := PKMigrate
 APP_DESCRIPTION := Gen 3 to Gen 4 Pal Park Injector (DP / Pt / HGSS)
 APP_AUTHOR      := patplaysgames
-APP_ICON        := icon.png
+APP_ICON        := meta/icon.png
 APP_PRODUCT_CODE := CTR-P-PKMG
 APP_UNIQUE_ID   := 0xF5A41
 
@@ -48,8 +48,8 @@ export LD       := $(CXX)
 export APP_TITLE
 export APP_DESCRIPTION
 export APP_AUTHOR
-export APP_ICON := $(CURDIR)/icon.png
-export ICON     := $(CURDIR)/icon.png
+export APP_ICON := $(CURDIR)/meta/icon.png
+export ICON     := $(CURDIR)/meta/icon.png
 export _3DSXFLAGS += --smdh=$(OUTPUT).smdh --romfs=$(CURDIR)/$(ROMFS)
 
 CFILES      := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
