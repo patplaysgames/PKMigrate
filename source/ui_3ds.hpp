@@ -569,7 +569,35 @@ struct PalParkUI3DS {
     }
 
     void init() {
-        romfsInit();
+        Result romfsResult = romfsInit();
+
+FILE* debugLog = std::fopen("sdmc:/PKMigrate_romfs_debug.txt", "w");
+
+if (debugLog) {
+    std::fprintf(debugLog, "RomFS mount result: 0x%08lX\n",
+                 static_cast<unsigned long>(romfsResult));
+
+    const char* paths[] = {
+        "romfs:/gfx/startup.t3x",
+        "romfs:/gfx/lab_bg.t3x",
+        "romfs:/gfx/lab_intro.t3x",
+        "romfs:/gfx/box_picker.t3x",
+        "romfs:/gfx/pokemon_sprites.t3x",
+        "romfs:/gfx/boxart.t3x",
+        "romfs:/bgm/lab_intro.wav",
+        "romfs:/sfx/press_start.wav"
+    };
+
+    for (const char* path : paths) {
+        FILE* test = std::fopen(path, "rb");
+        std::fprintf(debugLog, "%s : %s\n",
+                     path, test ? "FOUND" : "MISSING");
+
+        if (test) std::fclose(test);
+    }
+
+    std::fclose(debugLog);
+}
         gfxInitDefault();
         C3D_Init(C3D_DEFAULT_CMDBUF_SIZE);
         C2D_Init(C2D_DEFAULT_MAX_OBJECTS);
