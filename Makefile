@@ -3,6 +3,8 @@
 # Built with devkitPro 3ds-dev (libctru + citro2d + citro3d + tex3ds)
 # Install toolchain: sudo dkp-pacman -S 3ds-dev && make && make cia
 
+.DEFAULT_GOAL := all
+
 ifeq ($(strip $(DEVKITARM)),)
 $(error "Please set DEVKITARM in your environment. export DEVKITARM=<path to>devkitARM")
 endif
