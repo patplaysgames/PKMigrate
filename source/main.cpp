@@ -198,7 +198,7 @@ int main(int argc, char* argv[]) {
             const char* dest = "Route 221";
             infer_nds_display_info(entry, boxIdx, title, dest);
             ui.ndsBoxartIdx[i] = boxIdx;
-            ui.ndsRequirementsMet[i] = true;
+            ui.ndsRequirementsMet[i] = check_gen4_pal_park_unlocked(entry.bytes.data(), entry.bytes.size(), entry.g4Spec, entry.g4ActiveSlot);
             ui.ndsPalParkOccupied[i] = (entry.palParkOccupied > 0);
             std::snprintf(ui.ndsOtId[i], sizeof(ui.ndsOtId[i]), "%s | ID No. %05u", otName.c_str(), static_cast<unsigned>(tid));
             std::snprintf(ui.ndsGameTitle[i], sizeof(ui.ndsGameTitle[i]), "%s", title);
@@ -232,8 +232,9 @@ int main(int argc, char* argv[]) {
             ui.labNeedsWriteSave = false;
             if (ui.selectedNdsIdx >= 0 && static_cast<size_t>(ui.selectedNdsIdx) < ndsSaves.size() && stagedGlobalIndices.size() == 6) {
                 auto& targetNds = ndsSaves[static_cast<size_t>(ui.selectedNdsIdx)];
-                // Double-check Pal Park is empty before writing
-                if (count_pal_park_occupied(targetNds.bytes.data(), targetNds.bytes.size(), targetNds.g4Spec, targetNds.g4ActiveSlot) == 0) {
+                // Double-check both progression unlock ruleset and empty Pal Park before writing
+                if (check_gen4_pal_park_unlocked(targetNds.bytes.data(), targetNds.bytes.size(), targetNds.g4Spec, targetNds.g4ActiveSlot) &&
+                    count_pal_park_occupied(targetNds.bytes.data(), targetNds.bytes.size(), targetNds.g4Spec, targetNds.g4ActiveSlot) == 0) {
                     uint8_t ek4s[6][EK4_PARTY_SIZE];
                     PK3Info chosen[6];
                     for (int i = 0; i < 6; ++i) {
@@ -318,6 +319,7 @@ int main(int argc, char* argv[]) {
                 }
             } else {
             auto triggerPickerAction = [&]() {
+                ui.triggerActionBtnAnim();
                 if (stagedGlobalIndices.size() == 6) {
                     u16 dex[6] = { 384, 282, 330, 376, 350, 373 };
                     char names[6][16] = { "RAYQUAZA", "GARDEVOIR", "FLYGON", "METAGROSS", "MILOTIC", "SALAMENCE" };
@@ -332,6 +334,8 @@ int main(int argc, char* argv[]) {
                 } else if (!stagedGlobalIndices.empty()) {
                     stagedGlobalIndices.clear();
                     populate_box_grid(gbaPokemon, activeBox, stagedGlobalIndices, grid);
+                    ui.playClickSfx();
+                } else {
                     ui.playClickSfx();
                 }
             };
@@ -349,8 +353,18 @@ int main(int argc, char* argv[]) {
             if (down & KEY_DRIGHT) focusedSlot = (focusedSlot % 6 == 5) ? focusedSlot - 5 : focusedSlot + 1;
             if (down & KEY_DUP)    focusedSlot = (focusedSlot < 6) ? focusedSlot + 24 : focusedSlot - 6;
             if (down & KEY_DDOWN)  focusedSlot = (focusedSlot >= 24) ? focusedSlot - 24 : focusedSlot + 6;
-            if (down & KEY_L)      { activeBox = (activeBox + 13) % 14; populate_box_grid(gbaPokemon, activeBox, stagedGlobalIndices, grid); }
-            if (down & KEY_R)      { activeBox = (activeBox + 1) % 14;  populate_box_grid(gbaPokemon, activeBox, stagedGlobalIndices, grid); }
+            if (down & KEY_L) {
+                activeBox = (activeBox + 13) % 14;
+                populate_box_grid(gbaPokemon, activeBox, stagedGlobalIndices, grid);
+                ui.triggerBoxPrevAnim();
+                ui.playClickSfx();
+            }
+            if (down & KEY_R) {
+                activeBox = (activeBox + 1) % 14;
+                populate_box_grid(gbaPokemon, activeBox, stagedGlobalIndices, grid);
+                ui.triggerBoxNextAnim();
+                ui.playClickSfx();
+            }
 
             auto toggleFocusedPokemon = [&](int slotIdx) {
                 for (size_t idx = 0; idx < gbaPokemon.size(); ++idx) {
@@ -360,8 +374,13 @@ int main(int argc, char* argv[]) {
                         auto it = std::find(stagedGlobalIndices.begin(), stagedGlobalIndices.end(), static_cast<int>(idx));
                         if (it != stagedGlobalIndices.end()) {
                             stagedGlobalIndices.erase(it);
+                            ui.triggerBoxDeselectAnim(slotIdx);
                         } else if (stagedGlobalIndices.size() < 6) {
+                            int newPartyIdx = static_cast<int>(stagedGlobalIndices.size());
                             stagedGlobalIndices.push_back(static_cast<int>(idx));
+                            ui.triggerBoxSelectAnim(slotIdx, newPartyIdx);
+                        } else {
+                            return;
                         }
                         populate_box_grid(gbaPokemon, activeBox, stagedGlobalIndices, grid);
                         ui.playClickSfx();
@@ -382,15 +401,20 @@ int main(int argc, char* argv[]) {
                     focusedSlot = hit.index;
                     toggleFocusedPokemon(focusedSlot);
                 } else if (hit.type == PalParkUI3DS::TouchHit::PartySlot && hit.index < static_cast<int>(stagedGlobalIndices.size())) {
+                    ui.triggerPartySlotPress(hit.index);
                     stagedGlobalIndices.erase(stagedGlobalIndices.begin() + hit.index);
                     populate_box_grid(gbaPokemon, activeBox, stagedGlobalIndices, grid);
                     ui.playClickSfx();
                 } else if (hit.type == PalParkUI3DS::TouchHit::PrevBox) {
                     activeBox = (activeBox + 13) % 14;
                     populate_box_grid(gbaPokemon, activeBox, stagedGlobalIndices, grid);
+                    ui.triggerBoxPrevAnim();
+                    ui.playClickSfx();
                 } else if (hit.type == PalParkUI3DS::TouchHit::NextBox) {
                     activeBox = (activeBox + 1) % 14;
                     populate_box_grid(gbaPokemon, activeBox, stagedGlobalIndices, grid);
+                    ui.triggerBoxNextAnim();
+                    ui.playClickSfx();
                 } else if (hit.type == PalParkUI3DS::TouchHit::ActionBtn) {
                     triggerPickerAction();
                 }
@@ -398,6 +422,7 @@ int main(int argc, char* argv[]) {
             }
         }
 
+        ui.updateAudio();
         ui.beginFrameText();
         C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
         if (stage == AppStage::StartupTitle) {
