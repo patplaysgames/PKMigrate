@@ -10,9 +10,6 @@ endif
 TOPDIR ?= $(CURDIR)
 include $(DEVKITARM)/3ds_rules
 
-# Use devkitPro's configured C++ compiler for linking
-export LD := $(CXX)
-
 TARGET      := PKMigrate
 BUILD       := build
 SOURCES     := source
@@ -24,7 +21,7 @@ ROMFS       := romfs
 APP_TITLE       := PKMigrate
 APP_DESCRIPTION := Gen 3 to Gen 4 Pal Park Injector (DP / Pt / HGSS)
 APP_AUTHOR      := patplaysgames
-APP_ICON        := $(TOPDIR)/icon.png
+APP_ICON        := icon.png
 APP_PRODUCT_CODE := CTR-P-PKMG
 APP_UNIQUE_ID   := 0xF5A41
 
@@ -44,6 +41,17 @@ export TOPDIR   := $(CURDIR)
 export VPATH    := $(foreach dir,$(SOURCES),$(CURDIR)/$(dir))
 export DEPSDIR  := $(CURDIR)/$(BUILD)
 
+# Link with g++ so C++ standard library symbols resolve cleanly
+export LD       := $(CXX)
+
+# Embed RomFS (gfx/*.t3x, sfx/*.wav, bgm/lab_intro.wav) & SMDH metadata into PKMigrate.3dsx
+export APP_TITLE
+export APP_DESCRIPTION
+export APP_AUTHOR
+export APP_ICON := $(CURDIR)/icon.png
+export ICON     := $(CURDIR)/icon.png
+export _3DSXFLAGS += --smdh=$(OUTPUT).smdh --romfs=$(CURDIR)/$(ROMFS)
+
 CFILES      := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
 CPPFILES    := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.cpp)))
 T3SFILES    := $(foreach dir,$(GRAPHICS),$(notdir $(wildcard $(dir)/*.t3s)))
@@ -56,7 +64,7 @@ export LIBPATHS := $(foreach dir,$(LIBDIRS),-L$(dir)/lib)
 
 .PHONY: $(BUILD) gfx_atlas clean all cia
 
-all: gfx_atlas $(BUILD)
+all: $(BUILD)
 
 gfx_atlas:
 	@mkdir -p $(ROMFS)/gfx $(BUILD)
@@ -64,8 +72,10 @@ gfx_atlas:
 	tex3ds -i gfx/startup.t3s -H $(BUILD)/startup.h -o $(ROMFS)/gfx/startup.t3x
 	@echo "Packing HD 800x480 Prof. PJ Laboratory backdrop via tex3ds..."
 	tex3ds -i gfx/lab_bg.t3s -H $(BUILD)/lab_bg.h -o $(ROMFS)/gfx/lab_bg.t3x
-	@echo "Packing Lab Intro spritesheet (with 212x212 Prof. PJ portraits) via tex3ds..."
+	@echo "Packing Lab Intro UI chrome spritesheet via tex3ds..."
 	tex3ds -i gfx/lab_intro.t3s -H $(BUILD)/lab_intro.h -o $(ROMFS)/gfx/lab_intro.t3x
+	@echo "Packing 12 Prof. PJ 212x212 expression portraits via tex3ds..."
+	tex3ds -i gfx/lab_portraits.t3s -H $(BUILD)/lab_portraits.h -o $(ROMFS)/gfx/lab_portraits.t3x
 	@echo "Packing 3DS Pal Park Box Picker UI buttons, slots & signal ring via tex3ds..."
 	tex3ds -i gfx/box_picker.t3s -H $(BUILD)/box_picker.h -o $(ROMFS)/gfx/box_picker.t3x
 	@echo "Packing all 421 Gen 1-3 Pokemon mini-sprites (40x30) via tex3ds..."
@@ -85,10 +95,8 @@ cia: all
 	@python3 -c "import wave,struct; w=wave.open('$(BUILD)/meta/silent.wav','wb'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(22050); w.writeframes(struct.pack('<h',0)*4410); w.close()"
 	bannertool makebanner -i $(BUILD)/meta/banner.png -a $(BUILD)/meta/silent.wav -o $(BUILD)/meta/banner.bnr
 	bannertool makesmdh -s "$(APP_TITLE)" -l "$(APP_DESCRIPTION)" -p "$(APP_AUTHOR)" -i $(BUILD)/meta/icon.png -o $(BUILD)/meta/icon.icn
-	@echo "Building $(TARGET).cia with RomFS startup graphics..."
-	3dstool -cvtf romfs $(BUILD)/romfs.bin --romfs-dir $(ROMFS)
-	@test -s $(BUILD)/romfs.bin || (echo "ERROR: RomFS binary was not created"; exit 1)
-	makerom -f cia -o $(TARGET).cia -elf $(TARGET).elf -rsf meta/PKMigrate.rsf -banner $(BUILD)/meta/banner.bnr -icon $(BUILD)/meta/icon.icn -exefslogo -romfs $(BUILD)/romfs.bin
+	@echo "Building $(TARGET).cia with RomFS (configured via meta/PKMigrate.rsf)..."
+	makerom -f cia -o $(TARGET).cia -elf $(TARGET).elf -rsf meta/PKMigrate.rsf -banner $(BUILD)/meta/banner.bnr -icon $(BUILD)/meta/icon.icn -exefslogo
 
 clean:
 	@echo clean ...
@@ -96,7 +104,11 @@ clean:
 
 else
 
+DEPENDS := $(OFILES:.o=.d)
+
 $(OUTPUT).3dsx : $(OUTPUT).elf $(OUTPUT).smdh
 $(OUTPUT).elf  : $(OFILES)
+
+-include $(DEPENDS)
 
 endif

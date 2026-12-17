@@ -9,7 +9,7 @@
 - **Automated GitHub Actions CI:** Includes `.github/workflows/build-3ds.yml` to compile `PKMigrate.3dsx` and `PKMigrate.cia` automatically on every push or release tag.
 
 ## Bundled Art, Audio & CIA Asset Layout
-- `gfx/` — 3DS runtime PNGs (including the HD 800×480 `lab_bg_hd_800x480.png` Laboratory backdrop, `bank_pixel_tile.png`, 212×212 Prof. PJ portraits, and the Pal Park Box Picker UI sprites) + `startup.t3s`, `lab_bg.t3s`, `lab_intro.t3s`, `box_picker.t3s`, `pokemon_sprites.t3s`, and `boxart.t3s` compiled into `romfs/gfx/*.t3x`.
+- `gfx/` — 3DS runtime PNGs (including the HD 800×480 `lab_bg_hd_800x480.png` Laboratory backdrop, `bank_pixel_tile.png`, 212×212 Prof. PJ portraits, and the Pal Park Box Picker UI sprites) + `startup.t3s`, `lab_bg.t3s`, `lab_intro.t3s`, `lab_portraits.t3s`, `box_picker.t3s`, `pokemon_sprites.t3s`, and `boxart.t3s` compiled into `romfs/gfx/*.t3x`.
 - `gfx/boxart/` — All 10 Gen 3 & Gen 4 game boxart covers (116×116 PNGs) packed via `gfx/boxart.t3s` into `romfs/gfx/boxart.t3x`.
 - `gfx/pokemon/` — All **421** Gen 1–3 Pokémon mini-sprites (40×30 PNGs: National Dex `1.png`–`386.png` plus all Unown, Castform & Deoxys forms), packed via `gfx/pokemon_sprites.t3s` into `romfs/gfx/pokemon_sprites.t3x`.
 - `romfs/sfx/` — `press_start.wav`, `dialogue_advance.wav`, `pc_on.wav`, and `pc_off.wav` (48 kHz 16-bit stereo PCM WAV) played via `ndsp`.
