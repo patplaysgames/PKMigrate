@@ -8,6 +8,10 @@ $(error "Please set DEVKITARM in your environment. export DEVKITARM=<path to>dev
 endif
 
 TOPDIR ?= $(CURDIR)
+
+# SMDH application icon
+APP_ICON := $(TOPDIR)/meta/icon.png
+
 include $(DEVKITARM)/3ds_rules
 
 TARGET      := PKMigrate
@@ -21,7 +25,7 @@ ROMFS       := romfs
 APP_TITLE       := PKMigrate
 APP_DESCRIPTION := Gen 3 to Gen 4 Pal Park Injector (DP / Pt / HGSS)
 APP_AUTHOR      := patplaysgames
-APP_ICON        := meta/icon.png
+APP_ICON        := $(TOPDIR)/meta/icon.png
 APP_PRODUCT_CODE := CTR-P-PKMG
 APP_UNIQUE_ID   := 0xF5A41
 
@@ -48,8 +52,7 @@ export LD       := $(CXX)
 export APP_TITLE
 export APP_DESCRIPTION
 export APP_AUTHOR
-export APP_ICON := $(CURDIR)/meta/icon.png
-export ICON     := $(CURDIR)/meta/icon.png
+export APP_ICON
 export _3DSXFLAGS += --smdh=$(OUTPUT).smdh --romfs=$(CURDIR)/$(ROMFS)
 
 CFILES      := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
@@ -84,7 +87,11 @@ gfx_atlas:
 	tex3ds -i gfx/boxart.t3s -H $(BUILD)/boxart.h -o $(ROMFS)/gfx/boxart.t3x
 
 $(BUILD): gfx_atlas
-	@[ -d $@ ] || mkdir -p $@
+	@mkdir -p $@
+	@echo "Checking PKMigrate SMDH icon..."
+	@echo "APP_ICON=$(APP_ICON)"
+	@test -f "$(APP_ICON)" || (echo "ERROR: Missing icon!" && exit 1)
+	@file "$(APP_ICON)"
 	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
 
 cia: all
