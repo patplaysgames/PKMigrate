@@ -1,0 +1,13 @@
+--atlas -f rgba8888 -z auto
+prof_pj_neutral.png
+prof_pj_happy.png
+prof_pj_talking_a.png
+prof_pj_talking_b.png
+prof_pj_surprised.png
+prof_pj_thinking.png
+prof_pj_excited.png
+prof_pj_confident.png
+prof_pj_calm.png
+prof_pj_concerned.png
+prof_pj_serious.png
+prof_pj_apologetic.png
