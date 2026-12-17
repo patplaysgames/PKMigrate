@@ -40,8 +40,11 @@ jobs:
           echo "===== VERIFY BUILD TOOLS ====="
           command -v makerom
           command -v bannertool
-          makerom -help || true
-          bannertool --version
+          test -x /usr/local/bin/makerom
+          test -x /usr/local/bin/bannertool
+          echo "makerom installed successfully"
+          echo "bannertool installed successfully"
+
 
       - name: Compile PKMigrate.3dsx (with RomFS gfx/*.t3x & audio)
         run: |
