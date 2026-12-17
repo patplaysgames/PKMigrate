@@ -1,0 +1,7 @@
+--atlas -f rgba8888 -z auto
+top_bg_400x240.png
+bottom_bg_320x240.png
+logo_title.png
+copyright_bar.png
+btn_press_start.png
+bank_pixel_tile.png

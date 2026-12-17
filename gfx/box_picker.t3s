@@ -1,0 +1,8 @@
+--atlas -f rgba8888 -z auto
+box_btn_prev.png
+box_btn_next.png
+box_slot_44x44.png
+box_signal_ring.png
+box_cursor.png
+box_btn_migrate.png
+box_btn_clear.png

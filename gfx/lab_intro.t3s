@@ -1,0 +1,18 @@
+--atlas -f rgba8888 -z auto
+bottom_green_scanlines_320x240.png
+dialogue_box_light_green_400x66.png
+name_tag_green.png
+advance_arrows.png
+choice_frame_square_256x256.png
+prof_pj_neutral.png
+prof_pj_happy.png
+prof_pj_talking_a.png
+prof_pj_talking_b.png
+prof_pj_surprised.png
+prof_pj_thinking.png
+prof_pj_excited.png
+prof_pj_confident.png
+prof_pj_calm.png
+prof_pj_concerned.png
+prof_pj_serious.png
+prof_pj_apologetic.png
