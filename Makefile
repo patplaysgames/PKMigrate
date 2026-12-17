@@ -21,7 +21,7 @@ ROMFS       := romfs
 APP_TITLE       := PKMigrate
 APP_DESCRIPTION := Gen 3 to Gen 4 Pal Park Injector (DP / Pt / HGSS)
 APP_AUTHOR      := patplaysgames
-APP_ICON        := icon.png
+APP_ICON        := $(TOPDIR)/icon.png
 APP_PRODUCT_CODE := CTR-P-PKMG
 APP_UNIQUE_ID   := 0xF5A41
 
