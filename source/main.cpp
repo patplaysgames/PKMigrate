@@ -17,6 +17,11 @@
 #include "gen4.hpp"
 #include "ui_3ds.hpp"
 
+// Raise libctru main thread stack from 32 KB default to 256 KB (matches StackSize: 0x40000 in PKMigrate.rsf)
+extern "C" {
+u32 __stacksize__ = 256 * 1024;
+}
+
 static const char* ROMS_DIR = "sdmc:/roms";
 
 static bool read_file(const std::string& path, std::vector<uint8_t>& out) {
@@ -157,7 +162,7 @@ static void infer_nds_display_info(const DetectedSaveEntry& entry, int& outBoxar
 
 int main(int argc, char* argv[]) {
     (void)argc; (void)argv;
-    PalParkUI3DS ui;
+    static PalParkUI3DS ui;
     ui.init();
 
     AppStage stage = AppStage::StartupTitle;
@@ -393,6 +398,7 @@ int main(int argc, char* argv[]) {
             }
         }
 
+        ui.updateAudio();
         ui.beginFrameText();
         C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
         if (stage == AppStage::StartupTitle) {

@@ -210,13 +210,12 @@ inline void load_gen3_pc_pokemon(const uint8_t* sav, size_t size, std::vector<PK
         uint16_t id = read_u16(sec + 0xFF4);
         if (id < 14) secById[id] = sec;
     }
-    uint8_t pcBuf[33744];
-    std::memset(pcBuf, 0, sizeof(pcBuf));
+    std::vector<uint8_t> pcBuf(33744, 0);
     size_t writePos = 0;
     for (int id = 5; id <= 13; ++id) {
         size_t chunk = (id == 13) ? 2000 : 3968;
-        if (secById[id] && writePos + chunk <= sizeof(pcBuf)) {
-            std::memcpy(pcBuf + writePos, secById[id], chunk);
+        if (secById[id] && writePos + chunk <= pcBuf.size()) {
+            std::memcpy(pcBuf.data() + writePos, secById[id], chunk);
         }
         writePos += chunk;
     }
@@ -224,9 +223,9 @@ inline void load_gen3_pc_pokemon(const uint8_t* sav, size_t size, std::vector<PK
     for (int b = 0; b < 14; ++b) {
         for (int s = 0; s < 30; ++s) {
             size_t off = 4 + static_cast<size_t>(b * 30 + s) * GEN3_PK3_SIZE;
-            if (off + GEN3_PK3_SIZE > sizeof(pcBuf)) break;
+            if (off + GEN3_PK3_SIZE > pcBuf.size()) break;
             PK3Info mon{};
-            if (parse_pk3(pcBuf + off, b, s, mon)) {
+            if (parse_pk3(pcBuf.data() + off, b, s, mon)) {
                 outList.push_back(mon);
             }
         }
@@ -242,27 +241,26 @@ inline void remove_gen3_pc_slots_inplace(uint8_t* sav, size_t size, const PK3Inf
         uint16_t id = read_u16(sec + 0xFF4);
         if (id < 14) secById[id] = sec;
     }
-    uint8_t pcBuf[33744];
-    std::memset(pcBuf, 0, sizeof(pcBuf));
+    std::vector<uint8_t> pcBuf(33744, 0);
     size_t pos = 0;
     for (int id = 5; id <= 13; ++id) {
         size_t chunk = (id == 13) ? 2000 : 3968;
-        if (secById[id] && pos + chunk <= sizeof(pcBuf)) {
-            std::memcpy(pcBuf + pos, secById[id], chunk);
+        if (secById[id] && pos + chunk <= pcBuf.size()) {
+            std::memcpy(pcBuf.data() + pos, secById[id], chunk);
         }
         pos += chunk;
     }
     for (int i = 0; i < count; ++i) {
         size_t off = 4 + static_cast<size_t>(targets[i].box * 30 + targets[i].slot) * GEN3_PK3_SIZE;
-        if (off + GEN3_PK3_SIZE <= sizeof(pcBuf)) {
-            std::memset(pcBuf + off, 0, GEN3_PK3_SIZE);
+        if (off + GEN3_PK3_SIZE <= pcBuf.size()) {
+            std::memset(pcBuf.data() + off, 0, GEN3_PK3_SIZE);
         }
     }
     pos = 0;
     for (int id = 5; id <= 13; ++id) {
         size_t chunk = (id == 13) ? 2000 : 3968;
-        if (secById[id] && pos + chunk <= sizeof(pcBuf)) {
-            std::memcpy(secById[id], pcBuf + pos, chunk);
+        if (secById[id] && pos + chunk <= pcBuf.size()) {
+            std::memcpy(secById[id], pcBuf.data() + pos, chunk);
             write_u16(secById[id] + 0xFF6, gen3_sector_checksum(secById[id], static_cast<uint16_t>(id)));
         }
         pos += chunk;
