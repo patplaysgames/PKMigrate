@@ -1,6 +1,6 @@
 --atlas -f rgba8888 -z auto
-bottom_green_scanlines_320x240.png
-dialogue_box_light_green_400x66.png
-name_tag_green.png
+lab_bottom_bg_320x240.png
+dialogue_frame_hd_800x136.png
+name_tag_maroon_hd_280x44.png
 advance_arrows.png
-choice_frame_square_256x256.png
+choice_frame_cream_512x512.png
