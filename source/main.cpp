@@ -164,6 +164,7 @@ int main(int argc, char* argv[]) {
     (void)argc; (void)argv;
     static PalParkUI3DS ui;
     ui.init();
+    hidSetRepeatParameters(18, 6);
 
     AppStage stage = AppStage::StartupTitle;
 
@@ -226,6 +227,13 @@ int main(int argc, char* argv[]) {
     while (aptMainLoop()) {
         hidScanInput();
         u32 down = hidKeysDown();
+        u32 repeatNav = hidKeysDownRepeat();
+
+        // Unified directional input: D-Pad + Circle Pad (Joypad) + New 3DS C-Stick
+        constexpr u32 NAV_UP    = KEY_DUP    | KEY_CPAD_UP    | KEY_CSTICK_UP;
+        constexpr u32 NAV_DOWN  = KEY_DDOWN  | KEY_CPAD_DOWN  | KEY_CSTICK_DOWN;
+        constexpr u32 NAV_LEFT  = KEY_DLEFT  | KEY_CPAD_LEFT  | KEY_CSTICK_LEFT;
+        constexpr u32 NAV_RIGHT = KEY_DRIGHT | KEY_CPAD_RIGHT | KEY_CSTICK_RIGHT;
 
         // Execute permanent Move + in-place overwrite on detected save files (no backup copy created)
         if (ui.labNeedsWriteSave) {
@@ -282,8 +290,9 @@ int main(int argc, char* argv[]) {
             }
         } else if (stage == AppStage::LabIntro) {
             if (!ui.labExiting) {
-                if (down & (KEY_DUP | KEY_DLEFT))   ui.moveLabCursor(-1);
-                if (down & (KEY_DDOWN | KEY_DRIGHT)) ui.moveLabCursor(1);
+                u32 labNav = ui.labHasGamePicker() ? repeatNav : down;
+                if (labNav & (NAV_UP | NAV_LEFT))    ui.moveLabCursor(-1);
+                if (labNav & (NAV_DOWN | NAV_RIGHT)) ui.moveLabCursor(1);
                 if (down & KEY_TOUCH) {
                     touchPosition touch;
                     hidTouchRead(&touch);
@@ -349,10 +358,10 @@ int main(int argc, char* argv[]) {
             if ((down & KEY_X) || ((down & KEY_START) && stagedGlobalIndices.size() == 6)) {
                 triggerPickerAction();
             }
-            if (down & KEY_DLEFT)  focusedSlot = (focusedSlot % 6 == 0) ? focusedSlot + 5 : focusedSlot - 1;
-            if (down & KEY_DRIGHT) focusedSlot = (focusedSlot % 6 == 5) ? focusedSlot - 5 : focusedSlot + 1;
-            if (down & KEY_DUP)    focusedSlot = (focusedSlot < 6) ? focusedSlot + 24 : focusedSlot - 6;
-            if (down & KEY_DDOWN)  focusedSlot = (focusedSlot >= 24) ? focusedSlot - 24 : focusedSlot + 6;
+            if (repeatNav & NAV_LEFT)  focusedSlot = (focusedSlot % 6 == 0) ? focusedSlot + 5 : focusedSlot - 1;
+            if (repeatNav & NAV_RIGHT) focusedSlot = (focusedSlot % 6 == 5) ? focusedSlot - 5 : focusedSlot + 1;
+            if (repeatNav & NAV_UP)    focusedSlot = (focusedSlot < 6) ? focusedSlot + 24 : focusedSlot - 6;
+            if (repeatNav & NAV_DOWN)  focusedSlot = (focusedSlot >= 24) ? focusedSlot - 24 : focusedSlot + 6;
             if (down & KEY_L) {
                 activeBox = (activeBox + 13) % 14;
                 populate_box_grid(gbaPokemon, activeBox, stagedGlobalIndices, grid);

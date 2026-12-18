@@ -161,7 +161,6 @@ struct PalParkUI3DS {
     C2D_Sprite sprPickerArrowLeft{};
     C2D_Sprite sprPickerArrowRight{};
     C2D_Sprite sprPickerBadgeA{};
-    C2D_Sprite sprPokeballMedallion{};
     C2D_Sprite sprTransferSuccessBadge{};
     C2D_Sprite sprTransferVanishRing{};
 
@@ -550,7 +549,7 @@ struct PalParkUI3DS {
         C2D_Sprite monSpr;
         C2D_SpriteFromSheet(&monSpr, pokemonSheet, sprIdx);
         C2D_SpriteSetCenter(&monSpr, cxNorm, cyNorm);
-        C2D_SpriteSetPos(&monSpr, cx, cy);
+        C2D_SpriteSetPos(&monSpr, std::floor(cx + 0.5f), std::floor(cy + 0.5f));
         C2D_SpriteSetScale(&monSpr, scale, scale);
         C2D_SpriteSetDepth(&monSpr, depth);
         if (tint) C2D_DrawSpriteTinted(&monSpr, tint);
@@ -902,15 +901,18 @@ struct PalParkUI3DS {
             C2D_SpriteFromSheet(&sprTopBg, startupSheet, IDX_STARTUP_TOP_BG);
             C2D_SpriteSetPos(&sprTopBg, 0.0f, 0.0f);
             C2D_SpriteSetDepth(&sprTopBg, 0.05f);
+            if (sprTopBg.image.tex) {
+                C3D_TexSetFilter(sprTopBg.image.tex, GPU_LINEAR, GPU_LINEAR);
+            }
 
             C2D_SpriteFromSheet(&sprBotBg, startupSheet, IDX_STARTUP_BOT_BG);
             C2D_SpriteSetPos(&sprBotBg, 0.0f, 0.0f);
             C2D_SpriteSetDepth(&sprBotBg, 0.05f);
 
-            // PKMigrate logo native 535x178 -> scaled to 336x112 centered on the Bank-style green top screen
+            // PKMigrate HD 2x title logo (760x304) -> scaled cleanly to 369x147 centered on the light tan top screen
             C2D_SpriteFromSheet(&sprLogo, startupSheet, IDX_STARTUP_LOGO);
             C2D_SpriteSetCenter(&sprLogo, 0.5f, 0.0f);
-            C2D_SpriteSetScale(&sprLogo, 0.628f, 0.628f);
+            C2D_SpriteSetScale(&sprLogo, 0.485f, 0.485f);
             C2D_SpriteSetDepth(&sprLogo, 0.30f);
 
             // Copyright native 600x180 -> scaled to 176x53 centered along bottom
@@ -920,10 +922,10 @@ struct PalParkUI3DS {
             C2D_SpriteSetPos(&sprCopyright, TOP_W * 0.5f, TOP_H + 6.0f);
             C2D_SpriteSetDepth(&sprCopyright, 0.40f);
 
-            // PRESS START resized to 211x48 (scale 0.754) centered squarely on the 320x240 bottom screen (x=54..266, y=96..144)
+            // PRESS START HD 2x (520x88) -> scaled to 247x42 (scale 0.475) centered squarely on 320x240 bottom screen
             C2D_SpriteFromSheet(&sprPressStart, startupSheet, IDX_STARTUP_PRESS_START);
             C2D_SpriteSetCenter(&sprPressStart, 0.5f, 0.5f);
-            C2D_SpriteSetScale(&sprPressStart, 0.754f, 0.754f);
+            C2D_SpriteSetScale(&sprPressStart, 0.475f, 0.475f);
             C2D_SpriteSetPos(&sprPressStart, BOT_W * 0.5f, BOT_H * 0.5f);
             C2D_SpriteSetDepth(&sprPressStart, 0.30f);
 
@@ -954,18 +956,23 @@ struct PalParkUI3DS {
             C2D_SpriteFromSheet(&sprBotScanlines, labSheet, IDX_LAB_BOT_SCANLINES);
             C2D_SpriteSetPos(&sprBotScanlines, 0.0f, 0.0f);
             C2D_SpriteSetDepth(&sprBotScanlines, 0.05f);
+            if (sprBotScanlines.image.tex) {
+                C3D_TexSetFilter(sprBotScanlines.image.tex, GPU_LINEAR, GPU_LINEAR);
+            }
 
+            // HD 2x (800x136) Cream & Gold 4-Corner Poké Ball Dialogue Frame -> 400x68 at y=172
             C2D_SpriteFromSheet(&sprDialogueBox, labSheet, IDX_LAB_DIALOGUE_BOX);
-            C2D_SpriteSetPos(&sprDialogueBox, 0.0f, 174.0f);
-            C2D_SpriteSetScale(&sprDialogueBox, 1.0f, 1.0f);
+            C2D_SpriteSetPos(&sprDialogueBox, 0.0f, 172.0f);
+            C2D_SpriteSetScale(&sprDialogueBox, 0.50f, 0.50f);
             C2D_SpriteSetDepth(&sprDialogueBox, 0.25f);
 
+            // HD 2x (280x44) Maroon Slanted Speaker Name Tag -> 120.4x18.9 perched at (18, 155)
             C2D_SpriteFromSheet(&sprNameTag, labSheet, IDX_LAB_NAME_TAG);
-            C2D_SpriteSetPos(&sprNameTag, 12.0f, 156.0f);
-            C2D_SpriteSetScale(&sprNameTag, 0.45f, 0.56f);
+            C2D_SpriteSetPos(&sprNameTag, 18.0f, 155.0f);
+            C2D_SpriteSetScale(&sprNameTag, 0.43f, 0.43f);
             C2D_SpriteSetDepth(&sprNameTag, 0.30f);
 
-            // Square green chamfered choice menu frame is 9-sliced dynamically in drawLabIntro()
+            // HD 512x512 Cream & Gold octagonal choice menu frame is 9-sliced dynamically in drawLabIntro()
             C2D_SpriteFromSheet(&sprChoiceFrame, labSheet, IDX_LAB_CHOICE_FRAME);
             C2D_SpriteSetDepth(&sprChoiceFrame, 0.40f);
         }
@@ -1016,11 +1023,20 @@ struct PalParkUI3DS {
         }
 
         pokemonSheet = C2D_SpriteSheetLoad("romfs:/gfx/pokemon_sprites.t3x");
+        if (pokemonSheet && C2D_SpriteSheetCount(pokemonSheet) > 0) {
+            C2D_Image pkImg = C2D_SpriteSheetGetImage(pokemonSheet, 0);
+            if (pkImg.tex) {
+                C3D_TexSetFilter(pkImg.tex, GPU_NEAREST, GPU_NEAREST);
+            }
+        }
         boxartSheet  = C2D_SpriteSheetLoad("romfs:/gfx/boxart.t3x");
         if (boxartSheet && C2D_SpriteSheetCount(boxartSheet) >= 17) {
             C2D_SpriteFromSheet(&sprRouteRedArrow, boxartSheet, 10);
             C2D_SpriteSetCenter(&sprRouteRedArrow, 0.5f, 0.5f);
             C2D_SpriteSetDepth(&sprRouteRedArrow, 0.42f);
+            if (sprRouteRedArrow.image.tex) {
+                C3D_TexSetFilter(sprRouteRedArrow.image.tex, GPU_LINEAR, GPU_LINEAR);
+            }
 
             C2D_SpriteFromSheet(&sprLoadingPokeball, boxartSheet, 13);
             C2D_SpriteSetCenter(&sprLoadingPokeball, 0.5f, 0.5f);
@@ -1038,16 +1054,12 @@ struct PalParkUI3DS {
             C2D_SpriteSetCenter(&sprPickerBadgeA, 0.5f, 0.5f);
             C2D_SpriteSetDepth(&sprPickerBadgeA, 0.50f);
 
-            if (C2D_SpriteSheetCount(boxartSheet) >= 21) {
-                C2D_SpriteFromSheet(&sprPokeballMedallion, boxartSheet, 18);
-                C2D_SpriteSetCenter(&sprPokeballMedallion, 0.5f, 0.5f);
-                C2D_SpriteSetDepth(&sprPokeballMedallion, 0.25f);
-
-                C2D_SpriteFromSheet(&sprTransferSuccessBadge, boxartSheet, 19);
+            if (C2D_SpriteSheetCount(boxartSheet) >= 20) {
+                C2D_SpriteFromSheet(&sprTransferSuccessBadge, boxartSheet, 18);
                 C2D_SpriteSetCenter(&sprTransferSuccessBadge, 0.5f, 0.5f);
                 C2D_SpriteSetDepth(&sprTransferSuccessBadge, 0.45f);
 
-                C2D_SpriteFromSheet(&sprTransferVanishRing, boxartSheet, 20);
+                C2D_SpriteFromSheet(&sprTransferVanishRing, boxartSheet, 19);
                 C2D_SpriteSetCenter(&sprTransferVanishRing, 0.5f, 0.5f);
                 C2D_SpriteSetDepth(&sprTransferVanishRing, 0.22f);
             }
@@ -1135,8 +1147,8 @@ struct PalParkUI3DS {
     struct HitResult { TouchHit type; int index; };
 
     static HitResult hitTestStartupBottom(u16 px, u16 py) {
-        // Resized PRESS START button (211x48 centered dead-center on 320x240 at x=54..266, y=96..144)
-        if (px >= 54 && px <= 266 && py >= 96 && py <= 144) {
+        // Cream/gold PRESS START pill (247x42 centered dead-center on 320x240 at x=34..286, y=94..146)
+        if (px >= 34 && px <= 286 && py >= 94 && py <= 146) {
             return { TouchHit::PressStart, 0 };
         }
         return { TouchHit::None, -1 };
@@ -1352,8 +1364,8 @@ struct PalParkUI3DS {
     // Renders pre-wrapped dialogue with inline **bold** highlighting and plain-char typewriter reveal
     void drawStyledDialogue(const char* wrappedMarkup, size_t maxVisiblePlain, float startX, float startY, float depth, float scale) {
         if (!dialogueBuf || !wrappedMarkup || maxVisiblePlain == 0) return;
-        const u32 clrRegular = C2D_Color32(30, 41, 59, 255);
-        const u32 clrBold    = C2D_Color32(6, 78, 59, 255);
+        const u32 clrRegular = C2D_Color32(44, 22, 8, 255);
+        const u32 clrBold    = C2D_Color32(139, 18, 48, 255);
         const float lineStep = measureLineStep(scale);
 
         float curX = startX;
@@ -1463,7 +1475,7 @@ struct PalParkUI3DS {
                 C2D_DrawSpriteTinted(&sprBankTile, &tileTint);
             }
 
-            C2D_SpriteSetPos(&sprLogo, logoX, 51.0f + logoFloatY);
+            C2D_SpriteSetPos(&sprLogo, logoX, 38.0f + logoFloatY);
             C2D_DrawSprite(&sprLogo);
 
             // Fade-in copyright bar after logo starts landing
@@ -1490,7 +1502,7 @@ struct PalParkUI3DS {
             if (btnT > 1.0f) btnT = 1.0f;
             float btnEase = 1.0f - std::pow(1.0f - btnT, 3.0f);
             float btnY = 272.0f + (120.0f - 272.0f) * btnEase;
-            float btnScale = 0.754f * pressScaleMult;
+            float btnScale = 0.475f * pressScaleMult;
 
             C2D_SpriteSetPos(&sprPressStart, BOT_W * 0.5f, btnY);
             C2D_SpriteSetScale(&sprPressStart, btnScale, btnScale);
@@ -1500,8 +1512,8 @@ struct PalParkUI3DS {
 
             // Glossy glass bevel + periodic slanted specular sheen clipped strictly inside the PRESS START pill
             if (btnEase >= 0.95f && !titleExiting) {
-                float bw = 280.0f * btnScale;
-                float bh = 64.0f * btnScale;
+                float bw = 520.0f * btnScale;
+                float bh = 88.0f * btnScale;
                 float innerX = BOT_W * 0.5f - bw * 0.43f;
                 float innerW = bw * 0.86f;
                 float innerY = btnY - bh * 0.35f;
@@ -1672,10 +1684,10 @@ struct PalParkUI3DS {
                 lineText = "Not a problem, **Trainer**! My laboratory isn't going anywhere. Drop by whenever you're ready!"; poseIdx = 8; break;
         }
 
-        // Pre-wrap dialogue across the usable inner width (368px inside the 400px dialogue box, leaving bold safety margin)
+        // Pre-wrap dialogue across the usable inner width (344px inside the 4-corner Poké Ball cream frame)
         // preserving **bold** highlights across line breaks while measuring only visible characters
         char wrappedBuf[320];
-        wrapDialogueToWidth(lineText, wrappedBuf, sizeof(wrappedBuf), 368.0f, 0.54f);
+        wrapDialogueToWidth(lineText, wrappedBuf, sizeof(wrappedBuf), 344.0f, 0.54f);
 
         labFrame += 1.0f;
         // Fast typewriter reveal on 3DS (~135 plain chars/sec @ 60fps, authentic Pokemon Fast text speed)
@@ -1758,13 +1770,13 @@ struct PalParkUI3DS {
                 C2D_DrawSprite(&sprProfPoses[poseIdx % 12]);
             }
             if (labSheet && C2D_SpriteSheetCount(labSheet) >= COUNT_LAB_INTRO_SHEET) {
-                C2D_SpriteSetPos(&sprDialogueBox, 0.0f, 174.0f + dlgOffsetY);
+                C2D_SpriteSetPos(&sprDialogueBox, 0.0f, 172.0f + dlgOffsetY);
                 C2D_DrawSprite(&sprDialogueBox);
-                C2D_SpriteSetPos(&sprNameTag, 12.0f, 156.0f + dlgOffsetY);
+                C2D_SpriteSetPos(&sprNameTag, 18.0f, 155.0f + dlgOffsetY);
                 C2D_DrawSprite(&sprNameTag);
             }
 
-            // Tight-Fit 9-Sliced Square Green Top-Screen Choice Window — red left arrow only, no highlight, no divider
+            // Tight-Fit 9-Sliced Cream & Gold Octagonal Top-Screen Choice Window — enlarged option font + crimson arrow
             if (hasTopChoiceWindow && dialogueBuf && measureBuf) {
                 const char* cLabels[2] = { "", "" };
                 if (labScript == LabScript::Script5Begin) { cLabels[0] = "Let's go!"; cLabels[1] = "Care to explain it again?"; }
@@ -1772,9 +1784,9 @@ struct PalParkUI3DS {
                 else if (labScript == LabScript::Script13ConfirmPokemon) { cLabels[0] = "Yes! Let's migrate!"; cLabels[1] = "No, let me pick again."; }
                 else if (labScript == LabScript::Script14Returning) { cLabels[0] = "Yes! Let's do it!"; cLabels[1] = "Maybe later."; }
 
-                constexpr float choiceScale = 0.41f;
+                constexpr float choiceScale = 0.48f;
                 float maxTextW = 0.0f;
-                float rowH = 14.0f;
+                float rowH = 17.5f;
                 for (int i = 0; i < 2; ++i) {
                     C2D_TextBufClear(measureBuf);
                     C2D_Text measureTxt;
@@ -1783,22 +1795,22 @@ struct PalParkUI3DS {
                     float tw = 0.0f, th = 0.0f;
                     C2D_TextGetDimensions(&measureTxt, choiceScale, choiceScale, &tw, &th);
                     if (tw > maxTextW) maxTextW = tw;
-                    if (th + 3.0f > rowH) rowH = th + 3.0f;
+                    if (th + 4.0f > rowH) rowH = th + 4.0f;
                 }
 
-                float boxW = maxTextW + 30.0f; // 10px left border + 10px arrow/gap + 10px right border
-                if (boxW < 92.0f) boxW = 92.0f;
-                if (boxW > 200.0f) boxW = 200.0f;
-                float boxH = rowH * 2.0f + 16.0f; // tight 8px top + 8px bottom around both rows
+                float boxW = maxTextW + 36.0f; // 12px left border + 12px arrow/gap + 12px right border
+                if (boxW < 108.0f) boxW = 108.0f;
+                if (boxW > 236.0f) boxW = 236.0f;
+                float boxH = rowH * 2.0f + 20.0f; // crisp 10px top + 10px bottom inside octagonal border
                 float boxX = 12.0f;
-                float boxY = 138.0f - boxH;
+                float boxY = 144.0f - boxH;
 
                 if (labSheet && C2D_SpriteSheetCount(labSheet) > IDX_LAB_CHOICE_FRAME) {
                     C2D_Image img = C2D_SpriteSheetGetImage(labSheet, IDX_LAB_CHOICE_FRAME);
-                    float c = 11.0f;
+                    float c = 12.0f;
                     if (c > boxW * 0.45f) c = boxW * 0.45f;
                     if (c > boxH * 0.45f) c = boxH * 0.45f;
-                    constexpr float f = 48.0f / 256.0f;
+                    constexpr float f = 96.0f / 512.0f;
                     float l = img.subtex->left, r = img.subtex->right;
                     float t = img.subtex->top,  b = img.subtex->bottom;
                     float us[4] = { l, l + (r - l) * f, l + (r - l) * (1.0f - f), r };
@@ -1824,17 +1836,17 @@ struct PalParkUI3DS {
                         }
                     }
                 } else {
-                    C2D_DrawRectSolid(boxX, boxY, 0.40f, boxW, boxH, C2D_Color32(216, 249, 214, 248));
+                    C2D_DrawRectSolid(boxX, boxY, 0.40f, boxW, boxH, C2D_Color32(255, 248, 220, 248));
                 }
 
                 for (int i = 0; i < 2; ++i) {
-                    float ry = boxY + 8.5f + i * rowH;
+                    float ry = boxY + 10.0f + i * rowH;
                     bool active = (i == labChoiceCursor);
                     if (active) {
                         C2D_DrawTriangle(
-                            boxX + 10.5f, ry + 2.5f, C2D_Color32(220, 38, 38, 255),
-                            boxX + 10.5f, ry + 9.5f, C2D_Color32(220, 38, 38, 255),
-                            boxX + 16.5f, ry + 6.0f, C2D_Color32(220, 38, 38, 255),
+                            boxX + 11.5f, ry + 3.5f,  C2D_Color32(185, 28, 28, 255),
+                            boxX + 11.5f, ry + 11.5f, C2D_Color32(185, 28, 28, 255),
+                            boxX + 18.5f, ry + 7.5f,  C2D_Color32(185, 28, 28, 255),
                             0.48f
                         );
                     }
@@ -1842,30 +1854,33 @@ struct PalParkUI3DS {
                     if (uiFont) C2D_TextFontParse(&optTxt, uiFont, dialogueBuf, cLabels[i]);
                     else C2D_TextParse(&optTxt, dialogueBuf, cLabels[i]);
                     C2D_TextOptimize(&optTxt);
-                    C2D_DrawText(&optTxt, C2D_WithColor, boxX + 20.0f, ry, 0.50f, choiceScale, choiceScale, C2D_Color32(5, 46, 22, 255));
+                    C2D_DrawText(&optTxt, C2D_WithColor, boxX + 22.0f, ry, 0.50f, choiceScale, choiceScale, C2D_Color32(59, 26, 8, 255));
                 }
             }
 
             if (labTextDone && !labLineHasChoices() && !labIsScanning()) {
                 C2D_DrawTriangle(
-                    375.0f, 218.0f + dlgOffsetY + arrowBob, C2D_Color32(20, 83, 45, 255),
-                    387.0f, 218.0f + dlgOffsetY + arrowBob, C2D_Color32(20, 83, 45, 255),
-                    381.0f, 227.0f + dlgOffsetY + arrowBob, C2D_Color32(20, 83, 45, 255),
+                    360.0f, 217.0f + dlgOffsetY + arrowBob, C2D_Color32(74, 37, 8, 255),
+                    372.0f, 217.0f + dlgOffsetY + arrowBob, C2D_Color32(74, 37, 8, 255),
+                    366.0f, 226.0f + dlgOffsetY + arrowBob, C2D_Color32(74, 37, 8, 255),
                     0.55f
                 );
                 C2D_DrawTriangle(
-                    376.5f, 219.0f + dlgOffsetY + arrowBob, C2D_Color32(250, 204, 21, 255),
-                    385.5f, 219.0f + dlgOffsetY + arrowBob, C2D_Color32(250, 204, 21, 255),
-                    381.0f, 225.5f + dlgOffsetY + arrowBob, C2D_Color32(250, 204, 21, 255),
+                    361.5f, 218.0f + dlgOffsetY + arrowBob, C2D_Color32(250, 204, 21, 255),
+                    370.5f, 218.0f + dlgOffsetY + arrowBob, C2D_Color32(250, 204, 21, 255),
+                    366.0f, 224.5f + dlgOffsetY + arrowBob, C2D_Color32(250, 204, 21, 255),
                     0.56f
                 );
             }
             if (dialogueBuf) {
                 constexpr float bodyScale = 0.54f;
+                constexpr float tagScale  = 0.50f;
+                float tagTextW = measureTextWidth("Prof. PJ", tagScale);
+                float tagTextX = 18.0f + (120.4f - tagTextW) * 0.5f;
                 float bodyY = 182.0f + dlgOffsetY;
-                drawBoldNameTag("Prof. PJ", 26.0f, 157.0f + dlgOffsetY, 0.5f, 0.54f);
+                drawBoldNameTag("Prof. PJ", tagTextX, 156.5f + dlgOffsetY, 0.5f, tagScale);
                 if (labVisibleChars > 0) {
-                    drawStyledDialogue(wrappedBuf, labVisibleChars, 13.0f, bodyY, 0.5f, bodyScale);
+                    drawStyledDialogue(wrappedBuf, labVisibleChars, 26.0f, bodyY, 0.5f, bodyScale);
                 }
             }
         }
@@ -1901,7 +1916,7 @@ struct PalParkUI3DS {
                 if (uiFont) C2D_TextFontParse(&capTxt, uiFont, dialogueBuf, scanCaption);
                 else C2D_TextParse(&capTxt, dialogueBuf, scanCaption);
                 C2D_TextOptimize(&capTxt);
-                u32 outlineClr = C2D_Color32(5, 46, 22, 235);
+                u32 outlineClr = C2D_Color32(74, 10, 31, 235);
                 C2D_DrawText(&capTxt, C2D_WithColor, capX - 1.0f, capY,        0.38f, capScale, capScale, outlineClr);
                 C2D_DrawText(&capTxt, C2D_WithColor, capX + 1.0f, capY,        0.38f, capScale, capScale, outlineClr);
                 C2D_DrawText(&capTxt, C2D_WithColor, capX,        capY - 1.0f, 0.38f, capScale, capScale, outlineClr);
@@ -1909,17 +1924,18 @@ struct PalParkUI3DS {
                 C2D_DrawText(&capTxt, C2D_WithColor, capX,        capY,        0.40f, capScale, capScale, C2D_Color32(255, 255, 255, pulseAlpha));
             }
         } else if (labScript == LabScript::Script13ConfirmPokemon || labScript == LabScript::Script13Launch) {
-            // Borderless 3x2 Transparent Poké Ball Medallions + Visually Centered Pokémon Sprites + Names Underneath
+            // Borderless 3x2 loading_pokeball.png Medallions + Visually Centered Pokémon Sprites + Names Underneath
             for (int i = 0; i < 6; ++i) {
                 int col = i % 3;
                 int row = i / 3;
                 float cx = 64.0f + static_cast<float>(col) * 96.0f;
                 float cy = 68.0f + static_cast<float>(row) * 90.0f;
-                if (boxartSheet && C2D_SpriteSheetCount(boxartSheet) >= 21) {
-                    C2D_SpriteSetPos(&sprPokeballMedallion, cx, cy);
-                    C2D_SpriteSetScale(&sprPokeballMedallion, 1.18f, 1.18f);
-                    C2D_SpriteSetDepth(&sprPokeballMedallion, 0.25f);
-                    C2D_DrawSprite(&sprPokeballMedallion);
+                if (boxartSheet && C2D_SpriteSheetCount(boxartSheet) > 13) {
+                    C2D_SpriteSetPos(&sprLoadingPokeball, cx, cy);
+                    C2D_SpriteSetScale(&sprLoadingPokeball, 1.14f, 1.14f);
+                    C2D_SpriteSetRotation(&sprLoadingPokeball, 0.0f);
+                    C2D_SpriteSetDepth(&sprLoadingPokeball, 0.25f);
+                    C2D_DrawSprite(&sprLoadingPokeball);
                 }
                 u16 dex = stagedPreviewDex[i];
                 if (pokemonSheet && dex >= 1) {
@@ -1934,7 +1950,7 @@ struct PalParkUI3DS {
                     if (uiFont) C2D_TextFontParse(&nameTxt, uiFont, dialogueBuf, stagedPreviewNames[i]);
                     else C2D_TextParse(&nameTxt, dialogueBuf, stagedPreviewNames[i]);
                     C2D_TextOptimize(&nameTxt);
-                    u32 outClr = C2D_Color32(5, 46, 22, 235);
+                    u32 outClr = C2D_Color32(74, 10, 31, 235);
                     C2D_DrawText(&nameTxt, C2D_WithColor, nx - 1.0f, ny,        0.38f, nameScale, nameScale, outClr);
                     C2D_DrawText(&nameTxt, C2D_WithColor, nx + 1.0f, ny,        0.38f, nameScale, nameScale, outClr);
                     C2D_DrawText(&nameTxt, C2D_WithColor, nx,        ny - 1.0f, 0.38f, nameScale, nameScale, outClr);
@@ -1943,7 +1959,7 @@ struct PalParkUI3DS {
                 }
             }
         } else if (labScript == LabScript::Script13Animating) {
-            // 6 Poké Balls + Visually Centered Pokémon Sprites + Names Disappear / Fade Out In Place with Hardware Flash Ring
+            // 6 loading_pokeball.png Medallions + Visually Centered Pokémon Sprites + Names Disappear / Fade Out In Place
             for (int i = 0; i < 6; ++i) {
                 int col = i % 3;
                 int row = i / 3;
@@ -1960,7 +1976,7 @@ struct PalParkUI3DS {
                     C2D_ImageTint vTint;
                     C2D_AlphaImageTint(&vTint, alpha);
 
-                    if (boxartSheet && C2D_SpriteSheetCount(boxartSheet) >= 21) {
+                    if (boxartSheet && C2D_SpriteSheetCount(boxartSheet) >= 20) {
                         float ringScale = 0.45f + t * 0.95f;
                         C2D_ImageTint rTint;
                         C2D_AlphaImageTint(&rTint, std::sin(t * 3.14159f) * 0.92f);
@@ -1970,10 +1986,11 @@ struct PalParkUI3DS {
                         C2D_SpriteSetDepth(&sprTransferVanishRing, 0.22f);
                         C2D_DrawSpriteTinted(&sprTransferVanishRing, &rTint);
 
-                        C2D_SpriteSetPos(&sprPokeballMedallion, cx, cy);
-                        C2D_SpriteSetScale(&sprPokeballMedallion, shrinkScale * 1.18f, shrinkScale * 1.18f);
-                        C2D_SpriteSetDepth(&sprPokeballMedallion, 0.26f);
-                        C2D_DrawSpriteTinted(&sprPokeballMedallion, &vTint);
+                        C2D_SpriteSetPos(&sprLoadingPokeball, cx, cy);
+                        C2D_SpriteSetScale(&sprLoadingPokeball, shrinkScale * 1.14f, shrinkScale * 1.14f);
+                        C2D_SpriteSetRotation(&sprLoadingPokeball, 0.0f);
+                        C2D_SpriteSetDepth(&sprLoadingPokeball, 0.26f);
+                        C2D_DrawSpriteTinted(&sprLoadingPokeball, &vTint);
                     }
                     u16 dex = stagedPreviewDex[i];
                     if (pokemonSheet && dex >= 1) {
@@ -1988,7 +2005,7 @@ struct PalParkUI3DS {
                         if (uiFont) C2D_TextFontParse(&nameTxt, uiFont, dialogueBuf, stagedPreviewNames[i]);
                         else C2D_TextParse(&nameTxt, dialogueBuf, stagedPreviewNames[i]);
                         C2D_TextOptimize(&nameTxt);
-                        u32 outClr = C2D_Color32(5, 46, 22, static_cast<u8>((aByte * 235) / 255));
+                        u32 outClr = C2D_Color32(74, 10, 31, static_cast<u8>((aByte * 235) / 255));
                         u32 txtClr = C2D_Color32(255, 255, 255, aByte);
                         C2D_DrawText(&nameTxt, C2D_WithColor, nx - 1.0f, ny,        0.38f, nameScale, nameScale, outClr);
                         C2D_DrawText(&nameTxt, C2D_WithColor, nx + 1.0f, ny,        0.38f, nameScale, nameScale, outClr);
@@ -2008,33 +2025,30 @@ struct PalParkUI3DS {
             if (labLeftArrowPressTicks > 0.0f) labLeftArrowPressTicks -= 1.0f;
             if (labRightArrowPressTicks > 0.0f) labRightArrowPressTicks -= 1.0f;
 
-            // 1. Select GBA / NDS Banner: Slide Down from Top (32 frames) -> Gentle Up/Down Float
-            float bannerT = labPickerTicks / 32.0f;
-            if (bannerT > 1.0f) bannerT = 1.0f;
-            float bannerEase = 1.0f - std::pow(1.0f - bannerT, 3.0f);
-            float bannerY = -52.0f + (8.0f - (-52.0f)) * bannerEase;
-            if (bannerT >= 1.0f) {
-                bannerY += std::sin((labPickerTicks - 32.0f) * 0.06f) * 2.5f;
-            }
+            // 1. Select GBA / NDS Banner: slides smoothly down from top, then remains completely static
             size_t bannerIdx = isNds ? 12 : 11;
             if (boxartSheet && C2D_SpriteSheetCount(boxartSheet) > bannerIdx) {
+                float bannerT = labPickerTicks / 24.0f;
+                if (bannerT > 1.0f) bannerT = 1.0f;
+                float bannerEase = 1.0f - std::pow(1.0f - bannerT, 3.0f);
                 C2D_Image bannerImg = C2D_SpriteSheetGetImage(boxartSheet, bannerIdx);
-                float bw = 292.0f;
+                float bw = 296.0f;
                 float scale = bw / static_cast<float>(bannerImg.subtex->width);
                 float bxBanner = (BOT_W - bw) * 0.5f;
-                C2D_ImageTint bannerTint;
-                C2D_AlphaImageTint(&bannerTint, bannerEase);
-                C2D_DrawImageAt(bannerImg, bxBanner, bannerY, 0.35f, &bannerTint, scale, scale);
+                float byBanner = -40.0f + (8.0f - (-40.0f)) * bannerEase;
+                C2D_ImageTint bTint;
+                C2D_AlphaImageTint(&bTint, bannerEase);
+                C2D_DrawImageAt(bannerImg, bxBanner, byBanner, 0.35f, &bTint, scale, scale);
             }
 
-            // 2. Edge-Anchored Left & Right Arrow PNG Assets: Slide-In + Idle Nudge + Press Pop
+            // 2. Edge-Anchored HD 2x (64x128 -> 32x64) Left & Right Arrow PNG Assets: Slide-In + Idle Nudge + Press Pop
             float arrowT = (labPickerTicks - 4.0f) / 22.0f;
             if (arrowT < 0.0f) arrowT = 0.0f;
             if (arrowT > 1.0f) arrowT = 1.0f;
             float arrowEase = 1.0f - std::pow(1.0f - arrowT, 3.0f);
             float arrowNudge = (arrowT >= 1.0f) ? (std::sin((labPickerTicks - 26.0f) * 0.085f) * 1.5f) : 0.0f;
-            float leftScale = 1.0f - 0.13f * std::sin((labLeftArrowPressTicks / 10.0f) * 3.14159f);
-            float rightScale = 1.0f - 0.13f * std::sin((labRightArrowPressTicks / 10.0f) * 3.14159f);
+            float leftScale = 0.50f * (1.0f - 0.13f * std::sin((labLeftArrowPressTicks / 10.0f) * 3.14159f));
+            float rightScale = 0.50f * (1.0f - 0.13f * std::sin((labRightArrowPressTicks / 10.0f) * 3.14159f));
             float leftCx = -20.0f + (20.0f - (-20.0f)) * arrowEase - arrowNudge;
             float rightCx = (BOT_W + 20.0f) + ((BOT_W - 20.0f) - (BOT_W + 20.0f)) * arrowEase + arrowNudge;
 
@@ -2049,11 +2063,11 @@ struct PalParkUI3DS {
                 C2D_SpriteSetScale(&sprPickerArrowRight, rightScale, rightScale);
                 C2D_DrawSpriteTinted(&sprPickerArrowRight, &arrowTint);
             } else {
-                C2D_DrawRectSolid(leftCx - 14.0f, 84.0f, 0.32f, 28.0f, 56.0f, C2D_Color32(6, 78, 59, 232));
-                C2D_DrawRectSolid(rightCx - 14.0f, 84.0f, 0.32f, 28.0f, 56.0f, C2D_Color32(6, 78, 59, 232));
+                C2D_DrawRectSolid(leftCx - 14.0f, 84.0f, 0.32f, 28.0f, 56.0f, C2D_Color32(139, 18, 48, 232));
+                C2D_DrawRectSolid(rightCx - 14.0f, 84.0f, 0.32f, 28.0f, 56.0f, C2D_Color32(139, 18, 48, 232));
             }
 
-            // 3. Enlarged Centered Square Boxart Card: Entrance Pop + Directional Switch Slide + Pulsing Lime Ring
+            // 3. Enlarged Centered Square Boxart Card: Entrance Pop + Directional Switch Slide + Pulsing Gold Ring
             float popT = (labPickerTicks - 6.0f) / 22.0f;
             if (popT < 0.0f) popT = 0.0f;
             if (popT > 1.0f) popT = 1.0f;
@@ -2070,9 +2084,9 @@ struct PalParkUI3DS {
             float by = 113.0f - bSize * 0.5f;
             size_t sheetIdx = static_cast<size_t>(isNds ? ndsBoxartIdx[safeCur] : gbaBoxartIdx[safeCur]);
 
-            // Pulsing active lime + crisp white frame
+            // Pulsing active gold + crisp white frame
             float ringPulse = 3.5f + 1.5f * (0.5f + 0.5f * std::sin(labPickerTicks * 0.09f));
-            C2D_DrawRectSolid(bx - ringPulse, by - ringPulse, 0.31f, bSize + ringPulse * 2.0f, bSize + ringPulse * 2.0f, C2D_Color32(190, 242, 100, 248));
+            C2D_DrawRectSolid(bx - ringPulse, by - ringPulse, 0.31f, bSize + ringPulse * 2.0f, bSize + ringPulse * 2.0f, C2D_Color32(250, 204, 21, 248));
             C2D_DrawRectSolid(bx - 2.0f, by - 2.0f, 0.32f, bSize + 4.0f, bSize + 4.0f, CLR_WHITE);
 
             if (boxartSheet && sheetIdx < C2D_SpriteSheetCount(boxartSheet)) {
@@ -2081,7 +2095,7 @@ struct PalParkUI3DS {
                 float sy = bSize / static_cast<float>(coverImg.subtex->height);
                 C2D_DrawImageAt(coverImg, bx, by, 0.36f, nullptr, sx, sy);
             } else {
-                C2D_DrawRectSolid(bx, by, 0.36f, bSize, bSize, C2D_Color32(22, 101, 52, 255));
+                C2D_DrawRectSolid(bx, by, 0.36f, bSize, bSize, C2D_Color32(139, 18, 48, 255));
             }
 
             // Locked / Pal Park Full ribbon on NDS save cards
@@ -2130,30 +2144,27 @@ struct PalParkUI3DS {
                 float dx = dotsStartX + static_cast<float>(d) * 12.0f;
                 bool isSel = (d == safeCur);
                 C2D_DrawCircleSolid(dx, 212.0f, 0.35f, isSel ? 3.5f : 2.2f,
-                    isSel ? C2D_Color32(190, 242, 100, 255) : C2D_Color32(255, 255, 255, 110));
+                    isSel ? C2D_Color32(250, 204, 21, 255) : C2D_Color32(255, 255, 255, 110));
             }
         } else if (labScript == LabScript::Script10ConfirmGames && labLineIdx == 1 && labTextDone) {
-            // Selected Migration Route — Slide-Down/Floating Banner + Enlarged Centered Boxarts (No White Card) + Bopping Red Arrow
+            // Selected Migration Route — Static Banner + Enlarged Centered Boxarts + HD Cream Route Arrow
             labRouteTicks += 1.0f;
             int gbaIdx = (selectedGbaIdx >= 0 && selectedGbaIdx < gbaCount && selectedGbaIdx < 5) ? selectedGbaIdx : 0;
             int ndsIdx = (selectedNdsIdx >= 0 && selectedNdsIdx < ndsCount && selectedNdsIdx < 5) ? selectedNdsIdx : 0;
 
-            // 1. Selected Migration Route Banner (sheet index 17): Slide Down from Top (32 frames) -> Gentle Float
-            float bannerT = labRouteTicks / 32.0f;
-            if (bannerT > 1.0f) bannerT = 1.0f;
-            float bannerEase = 1.0f - std::pow(1.0f - bannerT, 3.0f);
-            float bannerY = -52.0f + (14.0f - (-52.0f)) * bannerEase;
-            if (bannerT >= 1.0f) {
-                bannerY += std::sin((labRouteTicks - 32.0f) * 0.06f) * 2.5f;
-            }
+            // 1. Selected Migration Route Banner (sheet index 17 — slides smoothly down from top, then remains static)
             if (boxartSheet && C2D_SpriteSheetCount(boxartSheet) > 17) {
+                float bannerT = labRouteTicks / 24.0f;
+                if (bannerT > 1.0f) bannerT = 1.0f;
+                float bannerEase = 1.0f - std::pow(1.0f - bannerT, 3.0f);
                 C2D_Image routeBanner = C2D_SpriteSheetGetImage(boxartSheet, 17);
-                float bw = 292.0f;
+                float bw = 296.0f;
                 float scale = bw / static_cast<float>(routeBanner.subtex->width);
                 float bxBanner = (BOT_W - bw) * 0.5f;
-                C2D_ImageTint bannerTint;
-                C2D_AlphaImageTint(&bannerTint, bannerEase);
-                C2D_DrawImageAt(routeBanner, bxBanner, bannerY, 0.35f, &bannerTint, scale, scale);
+                float byBanner = -40.0f + (12.0f - (-40.0f)) * bannerEase;
+                C2D_ImageTint bTint;
+                C2D_AlphaImageTint(&bTint, bannerEase);
+                C2D_DrawImageAt(routeBanner, bxBanner, byBanner, 0.35f, &bTint, scale, scale);
             }
 
             // 2. Enlarged Centered GBA & NDS Box Arts (104x104, centered around y = 142) with staggered spring pop-out
@@ -2187,7 +2198,7 @@ struct PalParkUI3DS {
                 float leftSize = 104.0f * leftPop;
                 float leftX = leftCx - leftSize * 0.5f;
                 float leftY = boxCy - leftSize * 0.5f;
-                C2D_DrawRectSolid(leftX - ringPulse, leftY - ringPulse, 0.31f, leftSize + ringPulse * 2.0f, leftSize + ringPulse * 2.0f, C2D_Color32(190, 242, 100, 248));
+                C2D_DrawRectSolid(leftX - ringPulse, leftY - ringPulse, 0.31f, leftSize + ringPulse * 2.0f, leftSize + ringPulse * 2.0f, C2D_Color32(250, 204, 21, 248));
                 C2D_DrawRectSolid(leftX - 2.0f, leftY - 2.0f, 0.32f, leftSize + 4.0f, leftSize + 4.0f, CLR_WHITE);
                 if (boxartSheet && C2D_SpriteSheetCount(boxartSheet) >= 10) {
                     C2D_Image gbaImg = C2D_SpriteSheetGetImage(boxartSheet, static_cast<size_t>(gbaBoxartIdx[gbaIdx]));
@@ -2199,7 +2210,7 @@ struct PalParkUI3DS {
                 float rightSize = 104.0f * rightPop;
                 float rightX = rightCx - rightSize * 0.5f;
                 float rightY = boxCy - rightSize * 0.5f;
-                C2D_DrawRectSolid(rightX - ringPulse, rightY - ringPulse, 0.31f, rightSize + ringPulse * 2.0f, rightSize + ringPulse * 2.0f, C2D_Color32(190, 242, 100, 248));
+                C2D_DrawRectSolid(rightX - ringPulse, rightY - ringPulse, 0.31f, rightSize + ringPulse * 2.0f, rightSize + ringPulse * 2.0f, C2D_Color32(250, 204, 21, 248));
                 C2D_DrawRectSolid(rightX - 2.0f, rightY - 2.0f, 0.32f, rightSize + 4.0f, rightSize + 4.0f, CLR_WHITE);
                 if (boxartSheet && C2D_SpriteSheetCount(boxartSheet) >= 10) {
                     C2D_Image ndsImg = C2D_SpriteSheetGetImage(boxartSheet, static_cast<size_t>(ndsBoxartIdx[ndsIdx]));
@@ -2207,18 +2218,18 @@ struct PalParkUI3DS {
                 }
             }
 
-            // 3. Pop-In + Bopping Pixel-Art Red Arrow centered between GBA & NDS boxes (sheet index 10)
+            // 3. Pop-In + Bopping HD 2x Cream Route Arrow (96x72 -> ~44x33) centered between GBA & NDS boxes (sheet index 10)
             if (arrowPop > 0.01f) {
                 float bopWave = 0.5f + 0.5f * std::sin(labRouteTicks * 0.14f);
                 float bop = bopWave * bopWave;
                 float arrowX = BOT_W * 0.5f - 1.0f + ((labRouteTicks > 36.0f) ? (bop * 5.0f) : 0.0f);
-                float arrowScale = arrowPop * (1.0f + ((labRouteTicks > 36.0f) ? (bop * 0.10f) : 0.0f));
+                float arrowScale = 0.46f * arrowPop * (1.0f + ((labRouteTicks > 36.0f) ? (bop * 0.10f) : 0.0f));
                 if (boxartSheet && C2D_SpriteSheetCount(boxartSheet) >= 17) {
                     C2D_SpriteSetPos(&sprRouteRedArrow, arrowX, boxCy);
                     C2D_SpriteSetScale(&sprRouteRedArrow, arrowScale, arrowScale);
                     C2D_DrawSprite(&sprRouteRedArrow);
                 } else {
-                    C2D_DrawRectSolid(arrowX - 18.0f * arrowPop, boxCy - 4.0f * arrowPop, 0.38f, 22.0f * arrowPop, 8.0f * arrowPop, C2D_Color32(227, 25, 25, 255));
+                    C2D_DrawRectSolid(arrowX - 18.0f * arrowPop, boxCy - 4.0f * arrowPop, 0.38f, 22.0f * arrowPop, 8.0f * arrowPop, C2D_Color32(254, 240, 138, 255));
                 }
             }
         }
@@ -2366,8 +2377,8 @@ struct PalParkUI3DS {
                         C2D_DrawSpriteTinted(&sprBoxSignalRing, &bTint);
                     }
 
-                    // Tap pop / hop animation on clicked Pokemon cell
-                    float cellScale = 0.84f;
+                    // Native 1:1 (40x30) crisp pixel-art scale (enlarged +19% vs 0.84f, zero fractional downscale distortion)
+                    float cellScale = 1.0f;
                     float cellBounceY = 0.0f;
                     if (boxCellPopSlot == idx && boxCellPopTicks > 0.0f) {
                         float pt = boxCellPopTicks / 12.0f;
@@ -2471,7 +2482,7 @@ struct PalParkUI3DS {
                     }
                     popY = -4.0f * std::sin(t * 3.14159f);
                 }
-                drawPokemonSpriteCentered(sprIdx, bx + 22.0f, by + 22.0f + popY, 0.96f * popScale * slotPress, 0.24f, nullptr);
+                drawPokemonSpriteCentered(sprIdx, bx + 22.0f, by + 22.0f + popY, 1.0f * popScale * slotPress, 0.24f, nullptr);
             }
         }
 
@@ -2605,9 +2616,9 @@ struct PalParkUI3DS {
             C2D_DrawSprite(&sprProfPoses[poseIdx]);
         }
         if (labSheet && C2D_SpriteSheetCount(labSheet) >= COUNT_LAB_INTRO_SHEET) {
-            C2D_SpriteSetPos(&sprDialogueBox, 0.0f, 174.0f);
+            C2D_SpriteSetPos(&sprDialogueBox, 0.0f, 172.0f);
             C2D_DrawSprite(&sprDialogueBox);
-            C2D_SpriteSetPos(&sprNameTag, 12.0f, 156.0f);
+            C2D_SpriteSetPos(&sprNameTag, 18.0f, 155.0f);
             C2D_DrawSprite(&sprNameTag);
         }
         if (dialogueBuf) {
@@ -2620,9 +2631,12 @@ struct PalParkUI3DS {
             } else {
                 std::snprintf(prompt, sizeof(prompt), "Choose **SIX Pokemon** from **%s** below! Selected **Pokemon** will appear in the **6 boxes** on the right.", curGbaTitle);
             }
-            wrapDialogueToWidth(prompt, wrappedPrompt, sizeof(wrappedPrompt), 368.0f, 0.54f);
-            drawBoldNameTag("Prof. PJ", 26.0f, 157.0f, 0.5f, 0.54f);
-            drawStyledDialogue(wrappedPrompt, countPlainDialogueChars(wrappedPrompt), 13.0f, 182.0f, 0.5f, 0.54f);
+            wrapDialogueToWidth(prompt, wrappedPrompt, sizeof(wrappedPrompt), 344.0f, 0.54f);
+            constexpr float tagScale = 0.50f;
+            float tagTextW = measureTextWidth("Prof. PJ", tagScale);
+            float tagTextX = 18.0f + (120.4f - tagTextW) * 0.5f;
+            drawBoldNameTag("Prof. PJ", tagTextX, 156.5f, 0.5f, tagScale);
+            drawStyledDialogue(wrappedPrompt, countPlainDialogueChars(wrappedPrompt), 26.0f, 182.0f, 0.5f, 0.54f);
         }
     }
 };
