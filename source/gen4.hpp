@@ -191,9 +191,8 @@ inline bool detect_gen4(const uint8_t* sav, size_t size, Gen4Spec& outSpec, int&
     return false;
 }
 
-// Verifies official Gen 4 Pal Park progression requirements from save flags:
-// - DP / Platinum: Defeated Elite Four (GameClear) + Obtained National Dex
-// - HGSS:          Defeated Elite Four (GameClear) + Obtained National Dex + Visited Fuchsia City
+// Verifies Gen 4 Pal Park eligibility from save flags:
+// - DP / Platinum / HGSS: Obtained the National Pokedex
 inline bool check_gen4_pal_park_unlocked(const uint8_t* sav, size_t size, const Gen4Spec& spec, int activeSlot) {
     if (size < 0x80000) return false;
     size_t activeBase = static_cast<size_t>(activeSlot) * 0x40000;
@@ -202,24 +201,15 @@ inline bool check_gen4_pal_park_unlocked(const uint8_t* sav, size_t size, const 
 
     size_t trainer1 = (spec.game == Gen4Game::Platinum) ? 0x68 : 0x64;
     uint8_t progress = base[trainer1 + 0x1D];
-    bool hasGameClear = (progress & 0x01) != 0;
-    bool hasNatDex    = (progress & 0x02) != 0;
+    bool hasNatDex   = (progress & 0x02) != 0;
 
     if (spec.game == Gen4Game::HGSS) {
-        auto getHgssFlag = [&](uint32_t flag) -> bool {
-            return (base[0x10C4 + (flag >> 3)] & (1u << (flag & 7u))) != 0;
-        };
-        bool flagGameClear  = getHgssFlag(0x964); // FLAG_GAME_CLEAR
-        bool visitedFuchsia = getHgssFlag(0x9B7); // FLAG_SYS_FLYPOINT_FUCHSIA
-        bool hgssNatDex     = hasNatDex || (base[0x15ED] != 0);
-        return (hasGameClear || flagGameClear) && hgssNatDex && visitedFuchsia;
+        return hasNatDex || (base[0x15ED] != 0);
     }
     if (spec.game == Gen4Game::Platinum) {
-        bool ptNatDex = hasNatDex || (base[0x1641] != 0);
-        return hasGameClear && ptNatDex;
+        return hasNatDex || (base[0x1641] != 0);
     }
-    bool dpNatDex = hasNatDex || (base[0x1413] != 0);
-    return hasGameClear && dpNatDex;
+    return hasNatDex || (base[0x1413] != 0);
 }
 
 inline bool is_gen3_mon_nicknamed(const PK3Info& pk3) {
