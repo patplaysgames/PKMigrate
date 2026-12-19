@@ -1632,8 +1632,8 @@ struct PalParkUI3DS {
                     lineText = dynamicLineBuf;
                     poseIdx = 9;
                 }
-                else if (labLineIdx == 1) { lineText = "Remember, before you can transfer **Pokemon**, you must become the **Pokemon League Champion** and have **visited Pal Park** at least once!"; poseIdx = 3; }
-                else { lineText = "Once you've met **both requirements**, come back and we'll transfer them right away!"; poseIdx = 7; }
+                else if (labLineIdx == 1) { lineText = "Remember, before you can receive **Pokemon** from **GBA** games, you must first obtain the **National Pokedex**!"; poseIdx = 3; }
+                else { lineText = "Once you've obtained the **National Pokedex**, come back and we'll transfer them right away!"; poseIdx = 7; }
                 break;
             case LabScript::Script12PalParkOccupied:
                 if (labLineIdx == 0) {
@@ -1932,7 +1932,7 @@ struct PalParkUI3DS {
                 float cy = 68.0f + static_cast<float>(row) * 90.0f;
                 if (boxartSheet && C2D_SpriteSheetCount(boxartSheet) > 13) {
                     C2D_SpriteSetPos(&sprLoadingPokeball, cx, cy);
-                    C2D_SpriteSetScale(&sprLoadingPokeball, 1.14f, 1.14f);
+                    C2D_SpriteSetScale(&sprLoadingPokeball, 1.24f, 1.24f);
                     C2D_SpriteSetRotation(&sprLoadingPokeball, 0.0f);
                     C2D_SpriteSetDepth(&sprLoadingPokeball, 0.25f);
                     C2D_DrawSprite(&sprLoadingPokeball);
@@ -1987,7 +1987,7 @@ struct PalParkUI3DS {
                         C2D_DrawSpriteTinted(&sprTransferVanishRing, &rTint);
 
                         C2D_SpriteSetPos(&sprLoadingPokeball, cx, cy);
-                        C2D_SpriteSetScale(&sprLoadingPokeball, shrinkScale * 1.14f, shrinkScale * 1.14f);
+                        C2D_SpriteSetScale(&sprLoadingPokeball, shrinkScale * 1.24f, shrinkScale * 1.24f);
                         C2D_SpriteSetRotation(&sprLoadingPokeball, 0.0f);
                         C2D_SpriteSetDepth(&sprLoadingPokeball, 0.26f);
                         C2D_DrawSpriteTinted(&sprLoadingPokeball, &vTint);
@@ -2330,92 +2330,97 @@ struct PalParkUI3DS {
         C2D_DrawRectSolid(8.0f, 32.0f, 0.09f, 196.0f, 174.0f, CLR_WHITE);
         C2D_DrawRectSolid(10.0f, 34.0f, 0.10f, 192.0f, 170.0f, CLR_TRAY);
 
-        // 6x5 PC Box Grid (32x34 px per slot) — strictly monotonic depth above 0.10f tray
+        // 6x5 PC Box Grid (32x34 px per slot) — 3 strict back-to-front painter passes with monotonic Z
+        // Prevents citro2d's depth buffer (which writes Z on alpha=0 texels) from cutting off sprites or red signal rings!
+
+        // PASS 1: All pulsing crimson signal rings & tap ripple bursts across all 30 slots (depth 0.160f..0.205f)
         for (int r = 0; r < 5; ++r) {
             for (int c = 0; c < 6; ++c) {
                 int idx = r * 6 + c;
+                if (!grid[idx].occupied) continue;
                 float cx = 10.0f + c * 32.0f;
                 float cy = 34.0f + r * 34.0f;
-                if (idx == focusedSlot) {
-                    C2D_DrawRectSolid(cx + 1.0f, cy + 1.0f, 0.11f, 30.0f, 32.0f, C2D_Color32(255, 255, 255, 115));
-                    C2D_DrawRectSolid(cx + 1.0f, cy + 1.0f, 0.12f, 30.0f, 1.5f,  C2D_Color32(220, 38, 38, 190));
-                    C2D_DrawRectSolid(cx + 1.0f, cy + 31.5f, 0.12f, 30.0f, 1.5f, C2D_Color32(220, 38, 38, 190));
-                    C2D_DrawRectSolid(cx + 1.0f, cy + 1.0f, 0.12f, 1.5f, 32.0f,  C2D_Color32(220, 38, 38, 190));
-                    C2D_DrawRectSolid(cx + 29.5f, cy + 1.0f, 0.12f, 1.5f, 32.0f, C2D_Color32(220, 38, 38, 190));
-                }
-                if (grid[idx].occupied) {
-                    if (grid[idx].ringed) {
-                        // Official Pal Park pulsing concentric crimson signal rings (hardware sprite @ 60fps)
-                        if (boxPickerSheet) {
-                            C2D_ImageTint t1, t2;
-                            C2D_AlphaImageTint(&t1, (1.0f - wave1T) * 0.92f);
-                            C2D_SpriteSetPos(&sprBoxSignalRing, cx + 16.0f + boxSlideOffX, cy + 17.0f);
-                            C2D_SpriteSetScale(&sprBoxSignalRing, 0.55f + wave1T * 0.65f, 0.55f + wave1T * 0.65f);
-                            C2D_SpriteSetDepth(&sprBoxSignalRing, 0.17f);
-                            C2D_DrawSpriteTinted(&sprBoxSignalRing, &t1);
-
-                            C2D_AlphaImageTint(&t2, (1.0f - wave2T) * 0.80f);
-                            C2D_SpriteSetScale(&sprBoxSignalRing, 0.55f + wave2T * 0.65f, 0.55f + wave2T * 0.65f);
-                            C2D_SpriteSetDepth(&sprBoxSignalRing, 0.18f);
-                            C2D_DrawSpriteTinted(&sprBoxSignalRing, &t2);
-                        } else {
-                            u8 pulseAlpha = static_cast<u8>((1.0f - wave1T) * 220.0f);
-                            C2D_DrawCircleSolid(cx + 16.0f + boxSlideOffX, cy + 17.0f, 0.17f, 7.0f + wave1T * 10.0f, C2D_Color32(239, 68, 68, pulseAlpha));
-                            C2D_DrawCircleSolid(cx + 16.0f + boxSlideOffX, cy + 17.0f, 0.18f, 12.5f, C2D_Color32(220, 38, 38, 195));
-                            C2D_DrawCircleSolid(cx + 16.0f + boxSlideOffX, cy + 17.0f, 0.19f, 9.5f, CLR_TRAY);
-                        }
-                    }
-
-                    // Instant tap-select expanding crimson ripple burst
-                    if (boxBurstSlot == idx && boxBurstTicks > 0.0f && boxPickerSheet) {
-                        float bt = 1.0f - (boxBurstTicks / 16.0f);
-                        C2D_ImageTint bTint;
-                        C2D_AlphaImageTint(&bTint, (1.0f - bt) * 0.95f);
-                        C2D_SpriteSetPos(&sprBoxSignalRing, cx + 16.0f + boxSlideOffX, cy + 17.0f);
-                        C2D_SpriteSetScale(&sprBoxSignalRing, 0.45f + bt * 0.95f, 0.45f + bt * 0.95f);
-                        C2D_SpriteSetDepth(&sprBoxSignalRing, 0.20f);
-                        C2D_DrawSpriteTinted(&sprBoxSignalRing, &bTint);
-                    }
-
-                    // Native 1:1 (40x30) crisp pixel-art scale (enlarged +19% vs 0.84f, zero fractional downscale distortion)
-                    float cellScale = 1.0f;
-                    float cellBounceY = 0.0f;
-                    if (boxCellPopSlot == idx && boxCellPopTicks > 0.0f) {
-                        float pt = boxCellPopTicks / 12.0f;
-                        float wave = std::sin(pt * 3.14159f);
-                        cellScale *= (1.0f + 0.18f * wave);
-                        cellBounceY = -3.5f * wave;
-                    }
-                    if (pokemonSheet) {
-                        size_t sprCount = C2D_SpriteSheetCount(pokemonSheet);
-                        size_t sprIdx = (grid[idx].species >= 1 && static_cast<size_t>(grid[idx].species - 1) < sprCount)
-                            ? static_cast<size_t>(grid[idx].species - 1)
-                            : (sprCount > 404 ? 404 : 0);
-                        if (grid[idx].blocked) {
-                            C2D_ImageTint dimTint;
-                            C2D_AlphaImageTint(&dimTint, 0.45f);
-                            drawPokemonSpriteCentered(sprIdx, cx + 16.0f + boxSlideOffX, cy + 17.0f + cellBounceY, cellScale, 0.24f, &dimTint);
-                        } else {
-                            drawPokemonSpriteCentered(sprIdx, cx + 16.0f + boxSlideOffX, cy + 17.0f + cellBounceY, cellScale, 0.24f, nullptr);
-                        }
-                    }
-                }
-                if (idx == focusedSlot) {
-                    // Bobbing red pointer cursor asset (depth 0.34f — always crisply on top of tray & sprites)
-                    float tapDip = (boxCellPopSlot == idx && boxCellPopTicks > 0.0f) ? (std::sin((boxCellPopTicks / 12.0f) * 3.14159f) * 2.5f) : 0.0f;
+                float ringZ = 0.160f + static_cast<float>(idx) * 0.0004f;
+                if (grid[idx].ringed) {
                     if (boxPickerSheet) {
-                        C2D_SpriteSetPos(&sprBoxCursor, cx + 17.0f, cy + 14.0f + cursorBob + tapDip);
-                        C2D_SpriteSetDepth(&sprBoxCursor, 0.34f);
-                        C2D_DrawSprite(&sprBoxCursor);
+                        C2D_ImageTint t1, t2;
+                        C2D_AlphaImageTint(&t1, (1.0f - wave1T) * 0.92f);
+                        C2D_SpriteSetPos(&sprBoxSignalRing, cx + 16.0f + boxSlideOffX, cy + 17.0f);
+                        C2D_SpriteSetScale(&sprBoxSignalRing, 0.55f + wave1T * 0.65f, 0.55f + wave1T * 0.65f);
+                        C2D_SpriteSetDepth(&sprBoxSignalRing, ringZ);
+                        C2D_DrawSpriteTinted(&sprBoxSignalRing, &t1);
+
+                        C2D_AlphaImageTint(&t2, (1.0f - wave2T) * 0.80f);
+                        C2D_SpriteSetScale(&sprBoxSignalRing, 0.55f + wave2T * 0.65f, 0.55f + wave2T * 0.65f);
+                        C2D_SpriteSetDepth(&sprBoxSignalRing, ringZ + 0.015f);
+                        C2D_DrawSpriteTinted(&sprBoxSignalRing, &t2);
                     } else {
-                        C2D_DrawTriangle(
-                            cx + 28.0f, cy + 2.0f + cursorBob + tapDip, C2D_Color32(220, 38, 38, 255),
-                            cx + 19.0f, cy + 11.0f + cursorBob + tapDip, C2D_Color32(220, 38, 38, 255),
-                            cx + 26.0f, cy + 9.0f + cursorBob + tapDip, C2D_Color32(248, 113, 113, 255),
-                            0.34f
-                        );
+                        u8 pulseAlpha = static_cast<u8>((1.0f - wave1T) * 220.0f);
+                        C2D_DrawCircleSolid(cx + 16.0f + boxSlideOffX, cy + 17.0f, ringZ, 7.0f + wave1T * 10.0f, C2D_Color32(239, 68, 68, pulseAlpha));
+                        C2D_DrawCircleSolid(cx + 16.0f + boxSlideOffX, cy + 17.0f, ringZ + 0.010f, 12.5f, C2D_Color32(220, 38, 38, 195));
+                        C2D_DrawCircleSolid(cx + 16.0f + boxSlideOffX, cy + 17.0f, ringZ + 0.015f, 9.5f, CLR_TRAY);
                     }
                 }
+                if (boxBurstSlot == idx && boxBurstTicks > 0.0f && boxPickerSheet) {
+                    float bt = 1.0f - (boxBurstTicks / 16.0f);
+                    C2D_ImageTint bTint;
+                    C2D_AlphaImageTint(&bTint, (1.0f - bt) * 0.95f);
+                    C2D_SpriteSetPos(&sprBoxSignalRing, cx + 16.0f + boxSlideOffX, cy + 17.0f);
+                    C2D_SpriteSetScale(&sprBoxSignalRing, 0.45f + bt * 0.95f, 0.45f + bt * 0.95f);
+                    C2D_SpriteSetDepth(&sprBoxSignalRing, 0.195f);
+                    C2D_DrawSpriteTinted(&sprBoxSignalRing, &bTint);
+                }
+            }
+        }
+
+        // PASS 2: All 30 Pokémon mini-sprites in monotonic depth order (0.220f..0.249f — zero Z-buffer clipping!)
+        for (int r = 0; r < 5; ++r) {
+            for (int c = 0; c < 6; ++c) {
+                int idx = r * 6 + c;
+                if (!grid[idx].occupied || !pokemonSheet) continue;
+                float cx = 10.0f + c * 32.0f;
+                float cy = 34.0f + r * 34.0f;
+                float monZ = 0.220f + static_cast<float>(idx) * 0.001f;
+                float cellScale = 1.0f;
+                float cellBounceY = 0.0f;
+                if (boxCellPopSlot == idx && boxCellPopTicks > 0.0f) {
+                    float pt = boxCellPopTicks / 12.0f;
+                    float wave = std::sin(pt * 3.14159f);
+                    cellScale *= (1.0f + 0.18f * wave);
+                    cellBounceY = -3.5f * wave;
+                }
+                size_t sprCount = C2D_SpriteSheetCount(pokemonSheet);
+                size_t sprIdx = (grid[idx].species >= 1 && static_cast<size_t>(grid[idx].species - 1) < sprCount)
+                    ? static_cast<size_t>(grid[idx].species - 1)
+                    : (sprCount > 404 ? 404 : 0);
+                if (grid[idx].blocked) {
+                    C2D_ImageTint dimTint;
+                    C2D_AlphaImageTint(&dimTint, 0.45f);
+                    drawPokemonSpriteCentered(sprIdx, cx + 16.0f + boxSlideOffX, cy + 17.0f + cellBounceY, cellScale, monZ, &dimTint);
+                } else {
+                    drawPokemonSpriteCentered(sprIdx, cx + 16.0f + boxSlideOffX, cy + 17.0f + cellBounceY, cellScale, monZ, nullptr);
+                }
+            }
+        }
+
+        // PASS 3: Bobbing red pointer cursor strictly on top of tray, rings & sprites (no red square highlight)
+        if (focusedSlot >= 0 && focusedSlot < 30) {
+            int fr = focusedSlot / 6;
+            int fc = focusedSlot % 6;
+            float cx = 10.0f + fc * 32.0f;
+            float cy = 34.0f + fr * 34.0f;
+            float tapDip = (boxCellPopSlot == focusedSlot && boxCellPopTicks > 0.0f) ? (std::sin((boxCellPopTicks / 12.0f) * 3.14159f) * 2.5f) : 0.0f;
+            if (boxPickerSheet) {
+                C2D_SpriteSetPos(&sprBoxCursor, cx + 17.0f, cy + 14.0f + cursorBob + tapDip);
+                C2D_SpriteSetDepth(&sprBoxCursor, 0.34f);
+                C2D_DrawSprite(&sprBoxCursor);
+            } else {
+                C2D_DrawTriangle(
+                    cx + 28.0f, cy + 2.0f + cursorBob + tapDip, C2D_Color32(220, 38, 38, 255),
+                    cx + 19.0f, cy + 11.0f + cursorBob + tapDip, C2D_Color32(220, 38, 38, 255),
+                    cx + 26.0f, cy + 9.0f + cursorBob + tapDip, C2D_Color32(248, 113, 113, 255),
+                    0.34f
+                );
             }
         }
 
@@ -2444,7 +2449,7 @@ struct PalParkUI3DS {
             C2D_DrawText(&infoTxt, C2D_WithColor, 16.0f, 216.0f, 0.30f, 0.42f, 0.42f, infoClr);
         }
 
-        // Right: 6 Staggered Official Pal Park Ivory / Turquoise-Teal-Bordered Selection Boxes (persists across all 14 boxes)
+        // Right: 6 Staggered Official Pal Park Selection Boxes — Pass 1: all 6 slot frames (depth 0.16f..0.17f)
         for (int i = 0; i < 6; ++i) {
             int col = i % 2;
             int row = i / 2;
@@ -2454,14 +2459,22 @@ struct PalParkUI3DS {
             if (boxPickerSheet) {
                 C2D_SpriteSetPos(&sprBoxSlot, bx + 22.0f, by + 22.0f);
                 C2D_SpriteSetScale(&sprBoxSlot, slotPress, slotPress);
-                C2D_SpriteSetDepth(&sprBoxSlot, 0.16f);
+                C2D_SpriteSetDepth(&sprBoxSlot, 0.160f + static_cast<float>(i) * 0.001f);
                 C2D_DrawSprite(&sprBoxSlot);
             } else {
                 C2D_DrawRectSolid(bx - 1.0f, by - 1.0f, 0.14f, 46.0f, 46.0f, C2D_Color32(255, 255, 255, 225));
                 C2D_DrawRectSolid(bx, by, 0.16f, 44.0f, 44.0f, CLR_TEAL);
                 C2D_DrawRectSolid(bx + 3.0f, by + 3.0f, 0.18f, 38.0f, 38.0f, CLR_WHITE);
             }
+        }
+        // Right: 6 Staggered Official Pal Park Selection Boxes — Pass 2: all staged Pokémon sprites (monotonic depth 0.260f..0.270f)
+        for (int i = 0; i < 6; ++i) {
             if (i < stagedCount && stagedDexList && pokemonSheet) {
+                int col = i % 2;
+                int row = i / 2;
+                float bx = (col == 0) ? 216.0f : 266.0f;
+                float by = (col == 0 ? 26.0f : 42.0f) + row * 52.0f;
+                float slotPress = (slotPressTicks[i] > 0.0f) ? (1.0f - 0.12f * std::sin((slotPressTicks[i] / 10.0f) * 3.14159f)) : 1.0f;
                 uint16_t stagedDex = stagedDexList[i];
                 size_t sprCount = C2D_SpriteSheetCount(pokemonSheet);
                 size_t sprIdx = (stagedDex >= 1 && static_cast<size_t>(stagedDex - 1) < sprCount)
@@ -2482,7 +2495,7 @@ struct PalParkUI3DS {
                     }
                     popY = -4.0f * std::sin(t * 3.14159f);
                 }
-                drawPokemonSpriteCentered(sprIdx, bx + 22.0f, by + 22.0f + popY, 1.0f * popScale * slotPress, 0.24f, nullptr);
+                drawPokemonSpriteCentered(sprIdx, bx + 22.0f, by + 22.0f + popY, 1.0f * popScale * slotPress, 0.260f + static_cast<float>(i) * 0.002f, nullptr);
             }
         }
 
