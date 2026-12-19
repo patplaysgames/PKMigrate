@@ -23,7 +23,7 @@ GRAPHICS    := gfx
 ROMFS       := romfs
 
 APP_TITLE       := PKMigrate
-APP_DESCRIPTION := Gen 3 to Gen 4 Pal Park Injector (DP / Pt / HGSS)
+APP_DESCRIPTION := Pal Park Simulator for Pokémon's Gen IV Titles
 APP_AUTHOR      := patplaysgames
 APP_ICON        := $(TOPDIR)/meta/icon.png
 APP_PRODUCT_CODE := CTR-P-PKMG
