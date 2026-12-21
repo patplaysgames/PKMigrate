@@ -924,10 +924,10 @@ struct PalParkUI3DS {
             C2D_SpriteSetPos(&sprBotBg, 0.0f, 0.0f);
             C2D_SpriteSetDepth(&sprBotBg, 0.05f);
 
-            // PKMigrate HD 2x title logo (760x304) -> scaled cleanly to 369x147 centered on the light tan top screen
+            // PKMigrate HD 2x title logo (720x358) -> scaled cleanly to 351x175 centered on the light tan top screen
             C2D_SpriteFromSheet(&sprLogo, startupSheet, IDX_STARTUP_LOGO);
             C2D_SpriteSetCenter(&sprLogo, 0.5f, 0.0f);
-            C2D_SpriteSetScale(&sprLogo, 0.485f, 0.485f);
+            C2D_SpriteSetScale(&sprLogo, 0.488f, 0.488f);
             C2D_SpriteSetDepth(&sprLogo, 0.30f);
 
             // Copyright native 600x180 -> scaled to 176x53 centered along bottom
@@ -1554,7 +1554,7 @@ struct PalParkUI3DS {
                 C2D_DrawSpriteTinted(&sprBankTile, &tileTint);
             }
 
-            C2D_SpriteSetPos(&sprLogo, logoX, 38.0f + logoFloatY);
+            C2D_SpriteSetPos(&sprLogo, logoX, 21.0f + logoFloatY);
             C2D_DrawSprite(&sprLogo);
 
             // Fade-in copyright bar after logo starts landing
