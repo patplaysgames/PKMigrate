@@ -43,4 +43,10 @@ PKMigrate is a passion project dedicated to recreating and preserving a small pa
 It is not intended to replace existing Pokémon save management utilities. Instead, it provides a dedicated migration experience inspired by the original Generation 3 to Generation 4 transition.
 The goal is simple: make migrating Pokémon feel like an actual journey between generations again.
 
+**Future Plans**
+1. Include support for DS Physical Cartridges
+2. Include save file detection for Virtual Console Injected GBA Games
+3. Explore the Dongle-method for Pokemon D/P/Pt
+4. Gen 4 --> 5 Transfer.
+
 © 2026 | patplaysgames
