@@ -44,9 +44,9 @@ It is not intended to replace existing Pokémon save management utilities. Inste
 The goal is simple: make migrating Pokémon feel like an actual journey between generations again.
 
 **Future Plans**
-1. Include support for DS Physical Cartridges
-2. Include save file detection for Virtual Console Injected GBA Games
-3. Explore the Dongle-method for Pokemon D/P/Pt
-4. Gen 4 --> 5 Transfer.
+- Save file support for DS Physical Cartridges
+- Detection for Virtual Console Injected GBA Games
+- Explore the Dongle-method for Pokemon D/P/Pt
+- Gen 4 --> 5 Transfer.
 
 © 2026 | patplaysgames
