@@ -9,7 +9,7 @@ endif
 
 TOPDIR ?= $(CURDIR)
 
-# SMDH application icon
+# SMDH application icon (keep the established meta/ location)
 APP_ICON := $(TOPDIR)/meta/icon.png
 
 include $(DEVKITARM)/3ds_rules
@@ -22,12 +22,12 @@ DATA        := data
 GRAPHICS    := gfx
 ROMFS       := romfs
 
-APP_TITLE       := PKMigrate
-APP_DESCRIPTION := Pal Park Simulator for Pokémon's Gen IV Titles
-APP_AUTHOR      := patplaysgames
-APP_ICON        := $(TOPDIR)/meta/icon.png
+APP_TITLE        := PKMigrate
+APP_DESCRIPTION  := Pal Park Simulator for Pokémon's Gen IV Titles
+APP_AUTHOR       := patplaysgames
+APP_ICON         := $(TOPDIR)/meta/icon.png
 APP_PRODUCT_CODE := CTR-P-PKMG
-APP_UNIQUE_ID   := 0xF5A41
+APP_UNIQUE_ID    := 0xF5A41
 
 ARCH        := -march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft
 CFLAGS      := -g -Wall -O2 -mword-relocations -ffunction-sections $(ARCH)
@@ -48,11 +48,12 @@ export DEPSDIR  := $(CURDIR)/$(BUILD)
 # Link with g++ so C++ standard library symbols resolve cleanly
 export LD       := $(CXX)
 
-# Embed RomFS (gfx/*.t3x, sfx/*.wav, bgm/lab_intro.wav) & SMDH metadata into PKMigrate.3dsx
+# Embed RomFS (gfx/*.t3x, sfx/*.wav, bgm/lab_intro.wav) and SMDH metadata
 export APP_TITLE
 export APP_DESCRIPTION
 export APP_AUTHOR
-export APP_ICON
+export APP_ICON := $(CURDIR)/meta/icon.png
+export ICON     := $(CURDIR)/meta/icon.png
 export _3DSXFLAGS += --smdh=$(OUTPUT).smdh --romfs=$(CURDIR)/$(ROMFS)
 
 CFILES      := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
@@ -90,21 +91,29 @@ $(BUILD): gfx_atlas
 	@mkdir -p $@
 	@echo "Checking PKMigrate SMDH icon..."
 	@echo "APP_ICON=$(APP_ICON)"
-	@test -f "$(APP_ICON)" || (echo "ERROR: Missing icon!" && exit 1)
+	@test -f "$(APP_ICON)" || (echo "ERROR: Missing icon: $(APP_ICON)" && exit 1)
 	@python3 -c "import struct; p='$(APP_ICON)'; f=open(p,'rb'); d=f.read(24); assert d[:8] == b'\x89PNG\r\n\x1a\n', 'Invalid PNG signature'; w,h=struct.unpack('>II',d[16:24]); print(f'PNG verified: {w}x{h}')"
 	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
 
 cia: all
-	@echo "Preparing 3DS HOME Menu 256x128 banner, audio jingle & 48x48 icon..."
+	@echo "Preparing 3DS HOME Menu banner, audio jingle & 48x48 icon..."
 	@mkdir -p $(BUILD)/meta
-	@cp meta/banner.png $(BUILD)/meta/banner.png
 	@cp meta/icon.png $(BUILD)/meta/icon.png
 	@if [ -f meta/banner.wav ]; then \
 		cp meta/banner.wav $(BUILD)/meta/banner.wav; \
 	else \
 		python3 -c "import wave,struct; w=wave.open('$(BUILD)/meta/banner.wav','wb'); w.setnchannels(2); w.setsampwidth(2); w.setframerate(22050); w.writeframes(struct.pack('<hh',0,0)*4410); w.close()"; \
 	fi
-	bannertool makebanner -i $(BUILD)/meta/banner.png -a $(BUILD)/meta/banner.wav -o $(BUILD)/meta/banner.bnr
+	@if [ -f meta/banner.cgfx ]; then \
+		echo "Packaging animated 3D floating CGFX banner (meta/banner.cgfx)..."; \
+		cp meta/banner.cgfx $(BUILD)/meta/banner.cgfx; \
+		bannertool makebanner -ci $(BUILD)/meta/banner.cgfx -a $(BUILD)/meta/banner.wav -o $(BUILD)/meta/banner.bnr; \
+	else \
+		echo "Packaging 2D PNG banner fallback (meta/banner.png)..."; \
+		test -f meta/banner.png || (echo "ERROR: Missing both meta/banner.cgfx and meta/banner.png" && exit 1); \
+		cp meta/banner.png $(BUILD)/meta/banner.png; \
+		bannertool makebanner -i $(BUILD)/meta/banner.png -a $(BUILD)/meta/banner.wav -o $(BUILD)/meta/banner.bnr; \
+	fi
 	bannertool makesmdh -s "$(APP_TITLE)" -l "$(APP_DESCRIPTION)" -p "$(APP_AUTHOR)" -i $(BUILD)/meta/icon.png -o $(BUILD)/meta/icon.icn
 	@echo "Building $(TARGET).cia with RomFS (configured via meta/PKMigrate.rsf)..."
 	makerom -f cia -o $(TARGET).cia -elf $(TARGET).elf -rsf meta/PKMigrate.rsf -banner $(BUILD)/meta/banner.bnr -icon $(BUILD)/meta/icon.icn -exefslogo
