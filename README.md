@@ -36,8 +36,7 @@ When a migration is executed:
 - The Generation 3 source save is modified to remove the migrated Pokémon.
 - The Generation 4 destination save is modified to receive the migrated Pokémon.
 - Both save files are overwritten in their original locations.
-- PKMigrate's configured behavior does not create backup copies.
-- Always keep independent backups of your original save files before using the migration feature.
+KMigrate's configured behavior does not create backup copies. Always keep independent backups of your original save files before using the migration feature.
 
 **🎯 Project Philosophy**
 
