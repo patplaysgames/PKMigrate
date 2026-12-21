@@ -177,34 +177,30 @@ int main(int argc, char* argv[]) {
     scan_roms_recursive(ROMS_DIR, gbaSaves, ndsSaves, 0);
 
     // Wire real detected save metadata (count, boxart, Trainer OT | ID, Pal Park status) into 3DS Lab UI
-    if (!gbaSaves.empty()) {
-        ui.gbaCount = static_cast<int>(gbaSaves.size() > 5 ? 5 : gbaSaves.size());
-        for (int i = 0; i < ui.gbaCount; ++i) {
-            std::string otName;
-            uint16_t tid = 0;
-            read_gen3_trainer_info(gbaSaves[static_cast<size_t>(i)].bytes.data(), gbaSaves[static_cast<size_t>(i)].bytes.size(), otName, tid);
-            ui.gbaBoxartIdx[i] = infer_gba_boxart_idx(gbaSaves[static_cast<size_t>(i)].fileName);
-            std::snprintf(ui.gbaOtId[i], sizeof(ui.gbaOtId[i]), "%s | ID No. %05u", otName.c_str(), static_cast<unsigned>(tid));
-        }
+    ui.gbaCount = static_cast<int>(gbaSaves.size() > 5 ? 5 : gbaSaves.size());
+    for (int i = 0; i < ui.gbaCount; ++i) {
+        std::string otName;
+        uint16_t tid = 0;
+        read_gen3_trainer_info(gbaSaves[static_cast<size_t>(i)].bytes.data(), gbaSaves[static_cast<size_t>(i)].bytes.size(), otName, tid);
+        ui.gbaBoxartIdx[i] = infer_gba_boxart_idx(gbaSaves[static_cast<size_t>(i)].fileName);
+        std::snprintf(ui.gbaOtId[i], sizeof(ui.gbaOtId[i]), "%s | ID No. %05u", otName.c_str(), static_cast<unsigned>(tid));
     }
-    if (!ndsSaves.empty()) {
-        ui.ndsCount = static_cast<int>(ndsSaves.size() > 5 ? 5 : ndsSaves.size());
-        for (int i = 0; i < ui.ndsCount; ++i) {
-            const auto& entry = ndsSaves[static_cast<size_t>(i)];
-            std::string otName;
-            uint16_t tid = 0;
-            read_gen4_trainer_info(entry.bytes.data(), entry.bytes.size(), entry.g4Spec, entry.g4ActiveSlot, otName, tid);
-            int boxIdx = 5;
-            const char* title = "Pokémon Platinum";
-            const char* dest = "Route 221";
-            infer_nds_display_info(entry, boxIdx, title, dest);
-            ui.ndsBoxartIdx[i] = boxIdx;
-            ui.ndsRequirementsMet[i] = check_gen4_pal_park_unlocked(entry.bytes.data(), entry.bytes.size(), entry.g4Spec, entry.g4ActiveSlot);
-            ui.ndsPalParkOccupied[i] = (entry.palParkOccupied > 0);
-            std::snprintf(ui.ndsOtId[i], sizeof(ui.ndsOtId[i]), "%s | ID No. %05u", otName.c_str(), static_cast<unsigned>(tid));
-            std::snprintf(ui.ndsGameTitle[i], sizeof(ui.ndsGameTitle[i]), "%s", title);
-            std::snprintf(ui.ndsDestArea[i], sizeof(ui.ndsDestArea[i]), "%s", dest);
-        }
+    ui.ndsCount = static_cast<int>(ndsSaves.size() > 5 ? 5 : ndsSaves.size());
+    for (int i = 0; i < ui.ndsCount; ++i) {
+        const auto& entry = ndsSaves[static_cast<size_t>(i)];
+        std::string otName;
+        uint16_t tid = 0;
+        read_gen4_trainer_info(entry.bytes.data(), entry.bytes.size(), entry.g4Spec, entry.g4ActiveSlot, otName, tid);
+        int boxIdx = 5;
+        const char* title = "Pokémon Platinum";
+        const char* dest = "Route 221";
+        infer_nds_display_info(entry, boxIdx, title, dest);
+        ui.ndsBoxartIdx[i] = boxIdx;
+        ui.ndsRequirementsMet[i] = check_gen4_pal_park_unlocked(entry.bytes.data(), entry.bytes.size(), entry.g4Spec, entry.g4ActiveSlot);
+        ui.ndsPalParkOccupied[i] = (entry.palParkOccupied > 0);
+        std::snprintf(ui.ndsOtId[i], sizeof(ui.ndsOtId[i]), "%s | ID No. %05u", otName.c_str(), static_cast<unsigned>(tid));
+        std::snprintf(ui.ndsGameTitle[i], sizeof(ui.ndsGameTitle[i]), "%s", title);
+        std::snprintf(ui.ndsDestArea[i], sizeof(ui.ndsDestArea[i]), "%s", dest);
     }
 
     std::vector<PK3Info> gbaPokemon;

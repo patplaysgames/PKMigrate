@@ -392,7 +392,7 @@ struct PalParkUI3DS {
     enum class LabScript {
         Script1Greeting, Script2Intro, Script3WhatIs, Script4Invention,
         Script5Begin, Script5LetsGo, Script5ExplainAgain,
-        Script6Scanning, Script7ScanResults,
+        Script6Scanning, Script7ScanResults, Script7NoGba, Script7NoNds,
         Script8SelectGba, Script9SelectNds,
         Script10ConfirmGames, Script10ConfirmYes, Script10ConfirmNo,
         Script11PokemonSelection, Script12Denied, Script12PalParkOccupied,
@@ -419,8 +419,8 @@ struct PalParkUI3DS {
     bool   hasVisitedLab = false;
     int    selectedGbaIdx = 0;
     int    selectedNdsIdx = 0;
-    int    gbaCount = 5;
-    int    ndsCount = 5;
+    int    gbaCount = 0;
+    int    ndsCount = 0;
     int    gbaBoxartIdx[5] = { 0, 1, 2, 3, 4 };
     int    ndsBoxartIdx[5] = { 5, 6, 7, 8, 9 };
     char   gbaOtId[5][40] = {
@@ -815,7 +815,9 @@ struct PalParkUI3DS {
         // Line counts per script node
         int lineCount = 1;
         switch (labScript) {
-            case LabScript::Script4Invention: lineCount = 4; break;
+            case LabScript::Script4Invention:
+            case LabScript::Script7NoGba:
+            case LabScript::Script7NoNds: lineCount = 4; break;
             case LabScript::Script3WhatIs: case LabScript::Script7ScanResults:
             case LabScript::Script12Denied: case LabScript::Script12PalParkOccupied:
             case LabScript::Script14ScanDone: lineCount = 3; break;
@@ -864,6 +866,8 @@ struct PalParkUI3DS {
                 labNeedsWriteSave = true;
                 enterLabScript(LabScript::Script13Animating);
                 break;
+            case LabScript::Script7NoGba:
+            case LabScript::Script7NoNds:
             case LabScript::Script13Complete:
             case LabScript::Script14Later:
                 labExiting = true;
@@ -1676,6 +1680,18 @@ struct PalParkUI3DS {
                 }
                 else { lineText = "Looks like we've got everything we need!"; poseIdx = 7; }
                 break;
+            case LabScript::Script7NoGba:
+                if (labLineIdx == 0) { lineText = "Hmm, it seems you don't have any **GBA Pokémon** games on your **3DS** console, **Trainer**!"; poseIdx = 3; }
+                else if (labLineIdx == 1) { lineText = "You must have at least one or more of these Versions: **Ruby**, **Sapphire**, **Emerald**, **FireRed**, and **LeafGreen**."; poseIdx = 5; }
+                else if (labLineIdx == 2) { lineText = "Also, make sure to put them into your **roms** folder, okay?"; poseIdx = 2; }
+                else { lineText = "Once you're ready, come back and I'll gladly help you transfer your **Pokémon**! I hope to see you soon!"; poseIdx = 7; }
+                break;
+            case LabScript::Script7NoNds:
+                if (labLineIdx == 0) { lineText = "Hmm, it seems you don't have any **DS Pokémon** games on your **3DS** console, **Trainer**!"; poseIdx = 3; }
+                else if (labLineIdx == 1) { lineText = "You must have at least one or more of these Versions: **Diamond**, **Pearl**, **Platinum**, **HeartGold**, and **SoulSilver**."; poseIdx = 5; }
+                else if (labLineIdx == 2) { lineText = "Also, make sure to put them into your **roms** folder, okay?"; poseIdx = 2; }
+                else { lineText = "Once you're ready, come back and I'll gladly help you transfer your **Pokémon**! I hope to see you soon!"; poseIdx = 7; }
+                break;
             case LabScript::Script8SelectGba:
                 lineText = "First, choose the **Game Boy Advance Pokémon** game you'd like to migrate your **Pokémon** from!"; poseIdx = 5;
                 break;
@@ -1787,8 +1803,14 @@ struct PalParkUI3DS {
             if (labScanTicks >= 95.0f && labTextDone) {
                 labScanDoneHold += 1.0f;
                 if (labScanDoneHold >= 34.0f) {
-                    playItemFoundSfx();
-                    enterLabScript(labScript == LabScript::Script14Yes ? LabScript::Script14ScanDone : LabScript::Script7ScanResults);
+                    if (gbaCount <= 0) {
+                        enterLabScript(LabScript::Script7NoGba);
+                    } else if (ndsCount <= 0) {
+                        enterLabScript(LabScript::Script7NoNds);
+                    } else {
+                        playItemFoundSfx();
+                        enterLabScript(labScript == LabScript::Script14Yes ? LabScript::Script14ScanDone : LabScript::Script7ScanResults);
+                    }
                 }
             }
         }
