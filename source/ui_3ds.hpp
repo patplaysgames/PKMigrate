@@ -371,12 +371,14 @@ struct PalParkUI3DS {
         }
     };
 
-    // NDSP audio buffers: ch 0 = PRESS START / dialogue advance / PC power-on & logout SFX, ch 1 = streamed looping Prof. PJ Lab BGM
+    // NDSP audio buffers: ch 0 = UI/dialogue/PC SFX, ch 1 = streamed looping Prof. PJ Lab BGM, ch 2 = Save Game & Item Found fanfares
     bool ndspReady = false;
     WavSfx sfxPressStart{};
     WavSfx sfxDialogueAdvance{};
     WavSfx sfxPcOn{};
     WavSfx sfxPcOff{};
+    WavSfx sfxSaveGame{};
+    WavSfx sfxItemFound{};
     WavStream bgmLabIntro{};
 
     float titleFrame = 0.0f;
@@ -435,12 +437,12 @@ struct PalParkUI3DS {
         "BARRY | ID No. 60319",
         "LYRA | ID No. 07425"
     };
-    char   ndsGameTitle[5][28] = {
-        "Pokemon Platinum",
-        "Pokemon HeartGold",
-        "Pokemon Diamond",
-        "Pokemon Pearl",
-        "Pokemon SoulSilver"
+    char   ndsGameTitle[5][32] = {
+        "Pokémon Platinum",
+        "Pokémon HeartGold",
+        "Pokémon Diamond",
+        "Pokémon Pearl",
+        "Pokémon SoulSilver"
     };
     char   ndsDestArea[5][24] = {
         "Route 221",
@@ -570,6 +572,14 @@ struct PalParkUI3DS {
 
     void playPcOffSfx() {
         if (ndspReady) sfxPcOff.play(0, 0.92f, false);
+    }
+
+    void playSaveGameSfx() {
+        if (ndspReady) sfxSaveGame.play(2, 0.94f, false);
+    }
+
+    void playItemFoundSfx() {
+        if (ndspReady) sfxItemFound.play(2, 0.94f, false);
     }
 
     void beginPickerPcBoot() {
@@ -805,10 +815,11 @@ struct PalParkUI3DS {
         // Line counts per script node
         int lineCount = 1;
         switch (labScript) {
+            case LabScript::Script4Invention: lineCount = 4; break;
             case LabScript::Script3WhatIs: case LabScript::Script7ScanResults:
             case LabScript::Script12Denied: case LabScript::Script12PalParkOccupied:
             case LabScript::Script14ScanDone: lineCount = 3; break;
-            case LabScript::Script4Invention: case LabScript::Script5Begin:
+            case LabScript::Script5Begin:
             case LabScript::Script6Scanning:
             case LabScript::Script9SelectNds: case LabScript::Script10ConfirmGames:
             case LabScript::Script10ConfirmYes: case LabScript::Script10ConfirmNo:
@@ -1074,6 +1085,8 @@ struct PalParkUI3DS {
             sfxDialogueAdvance.load("romfs:/sfx/dialogue_advance.wav");
             sfxPcOn.load("romfs:/sfx/pc_on.wav");
             sfxPcOff.load("romfs:/sfx/pc_off.wav");
+            sfxSaveGame.load("romfs:/sfx/save_game.wav");
+            sfxItemFound.load("romfs:/sfx/item_found.wav");
             bgmLabIntro.load("romfs:/bgm/lab_intro.wav");
         }
     }
@@ -1087,10 +1100,16 @@ struct PalParkUI3DS {
 
     void exit() {
         stopLabBgm();
+        if (ndspReady) {
+            ndspChnWaveBufClear(0);
+            ndspChnWaveBufClear(2);
+        }
         sfxPressStart.freeBuf();
         sfxDialogueAdvance.freeBuf();
         sfxPcOn.freeBuf();
         sfxPcOff.freeBuf();
+        sfxSaveGame.freeBuf();
+        sfxItemFound.freeBuf();
         bgmLabIntro.freeBuf();
         if (ndspReady) {
             ndspExit();
@@ -1187,11 +1206,11 @@ struct PalParkUI3DS {
 
     static const char* gbaTitleFromBoxartIdx(int boxIdx) {
         switch (boxIdx) {
-            case 1: return "Pokemon Ruby";
-            case 2: return "Pokemon Sapphire";
-            case 3: return "Pokemon FireRed";
-            case 4: return "Pokemon LeafGreen";
-            default: return "Pokemon Emerald";
+            case 1: return "Pokémon Ruby";
+            case 2: return "Pokémon Sapphire";
+            case 3: return "Pokémon FireRed";
+            case 4: return "Pokémon LeafGreen";
+            default: return "Pokémon Emerald";
         }
     }
 
@@ -1208,6 +1227,7 @@ struct PalParkUI3DS {
         dst[o] = '\0';
     }
 
+    // UTF-8 codepoint-aware plain dialogue character counter (keeps accented é in Pokémon intact)
     static size_t countPlainDialogueChars(const char* src) {
         size_t count = 0;
         for (size_t i = 0; src && src[i]; ) {
@@ -1219,10 +1239,22 @@ struct PalParkUI3DS {
                 ++i;
                 continue;
             }
-            ++count;
+            unsigned char c = static_cast<unsigned char>(src[i]);
+            if ((c & 0xC0) != 0x80) {
+                ++count;
+            }
             ++i;
         }
         return count;
+    }
+
+    static int countWrappedLines(const char* wrapped) {
+        if (!wrapped || !wrapped[0]) return 0;
+        int lines = 1;
+        for (const char* p = wrapped; *p; ++p) {
+            if (*p == '\n') ++lines;
+        }
+        return lines;
     }
 
     // Measure rendered pixel width of a string using dedicated scratch measureBuf (never touches drawn dialogueBuf)
@@ -1243,7 +1275,7 @@ struct PalParkUI3DS {
     // Measure horizontal advance of a single-line segment preserving leading/trailing spaces
     float measureSegmentAdvance(const char* seg, size_t segLen, float scale) {
         if (!measureBuf || !seg || segLen == 0) return 0.0f;
-        char probe[168];
+        char probe[232];
         size_t safeLen = (segLen < sizeof(probe) - 3) ? segLen : (sizeof(probe) - 3);
         probe[0] = 'I';
         std::memcpy(probe + 1, seg, safeLen);
@@ -1270,29 +1302,45 @@ struct PalParkUI3DS {
         C2D_TextGetDimensions(&t1, scale, scale, &w1, &h1);
         C2D_TextGetDimensions(&t2, scale, scale, &w2, &h2);
         float step = h2 - h1;
-        if (step < 12.0f || step > 24.0f) step = 30.0f * scale;
+        if (step < 10.0f || step > 24.0f) step = 30.0f * scale;
         return step;
     }
 
-    // Word-boundary wrapper preserving inline **bold** markers while measuring plain visible text width.
+    // Word-boundary wrapper preserving explicit \n line breaks and inline **bold** markers while measuring plain visible text width.
     void wrapDialogueToWidth(const char* src, char* dst, size_t dstSize, float maxWidthPx, float scale) {
         if (!dst || dstSize == 0) return;
         dst[0] = '\0';
         if (!src) return;
 
         size_t outPos = 0;
-        char curLine[320];
+        char curLine[448];
         size_t curLineLen = 0;
         curLine[0] = '\0';
 
+        auto flushCurLine = [&](bool appendNewline) {
+            for (size_t i = 0; i < curLineLen && outPos + 1 < dstSize; ++i) {
+                dst[outPos++] = curLine[i];
+            }
+            if (appendNewline && outPos + 1 < dstSize) {
+                dst[outPos++] = '\n';
+            }
+            curLineLen = 0;
+            curLine[0] = '\0';
+        };
+
         const char* p = src;
         while (*p && outPos + 1 < dstSize) {
-            while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') {
+            if (*p == '\n') {
+                flushCurLine(true);
                 ++p;
+                continue;
             }
-            if (!*p) break;
+            if (*p == ' ' || *p == '\t' || *p == '\r') {
+                ++p;
+                continue;
+            }
 
-            char word[96];
+            char word[128];
             size_t wordLen = 0;
             while (*p && *p != ' ' && *p != '\t' && *p != '\r' && *p != '\n') {
                 if (wordLen + 1 < sizeof(word)) {
@@ -1308,8 +1356,8 @@ struct PalParkUI3DS {
                 curLineLen = toCopy;
                 curLine[curLineLen] = '\0';
             } else {
-                char candidate[320];
-                char plainCand[320];
+                char candidate[448];
+                char plainCand[448];
                 size_t candLen = 0;
                 if (curLineLen + 1 + wordLen < sizeof(candidate)) {
                     std::memcpy(candidate, curLine, curLineLen);
@@ -1330,12 +1378,7 @@ struct PalParkUI3DS {
                     std::memcpy(curLine, candidate, candLen + 1);
                     curLineLen = candLen;
                 } else {
-                    for (size_t i = 0; i < curLineLen && outPos + 1 < dstSize; ++i) {
-                        dst[outPos++] = curLine[i];
-                    }
-                    if (outPos + 1 < dstSize) {
-                        dst[outPos++] = '\n';
-                    }
+                    flushCurLine(true);
                     size_t toCopy = (wordLen < sizeof(curLine) - 1) ? wordLen : (sizeof(curLine) - 1);
                     std::memcpy(curLine, word, toCopy);
                     curLineLen = toCopy;
@@ -1344,10 +1387,29 @@ struct PalParkUI3DS {
             }
         }
 
-        for (size_t i = 0; i < curLineLen && outPos + 1 < dstSize; ++i) {
-            dst[outPos++] = curLine[i];
-        }
+        flushCurLine(false);
         dst[outPos] = '\0';
+    }
+
+    // Picks the largest clean font scale (0.54f down to 0.40f) so wrapped text fits comfortably inside the 68px cream dialogue box
+    float fitDialogueScale(const char* src, char* wrappedOut, size_t wrappedSize, float maxWidthPx, float& outBodyY) {
+        static constexpr float kScales[5] = { 0.54f, 0.49f, 0.45f, 0.42f, 0.39f };
+        for (int i = 0; i < 3; ++i) {
+            wrapDialogueToWidth(src, wrappedOut, wrappedSize, maxWidthPx, kScales[i]);
+            if (countWrappedLines(wrappedOut) <= 3) {
+                outBodyY = 182.0f;
+                return kScales[i];
+            }
+        }
+        for (int i = 3; i < 5; ++i) {
+            wrapDialogueToWidth(src, wrappedOut, wrappedSize, maxWidthPx, kScales[i]);
+            if (countWrappedLines(wrappedOut) <= 4) {
+                outBodyY = 179.0f;
+                return kScales[i];
+            }
+        }
+        outBodyY = 178.5f;
+        return 0.39f;
     }
 
     void drawBoldNameTag(const char* speaker, float x, float y, float depth, float scale) {
@@ -1361,7 +1423,7 @@ struct PalParkUI3DS {
         C2D_DrawText(&nameTxt, C2D_WithColor, x + 0.75f, y, depth, scale, scale, CLR_WHITE);
     }
 
-    // Renders pre-wrapped dialogue with inline **bold** highlighting and plain-char typewriter reveal
+    // Renders pre-wrapped dialogue with inline **bold** highlighting and UTF-8 safe plain-char typewriter reveal
     void drawStyledDialogue(const char* wrappedMarkup, size_t maxVisiblePlain, float startX, float startY, float depth, float scale) {
         if (!dialogueBuf || !wrappedMarkup || maxVisiblePlain == 0) return;
         const u32 clrRegular = C2D_Color32(44, 22, 8, 255);
@@ -1391,14 +1453,27 @@ struct PalParkUI3DS {
             while (*p && *p != '\n' && !(p[0] == '*' && p[1] == '*')) {
                 ++p;
             }
-            size_t segLen = static_cast<size_t>(p - segStart);
-            if (segLen == 0) continue;
+            size_t segBytes = static_cast<size_t>(p - segStart);
+            if (segBytes == 0) continue;
 
+            // Advance by complete UTF-8 code points up to remain so multi-byte é is never split mid-character
             size_t remain = maxVisiblePlain - plainDrawn;
-            size_t drawLen = (segLen <= remain) ? segLen : remain;
+            size_t drawBytes = 0;
+            size_t drawnCodepoints = 0;
+            while (drawBytes < segBytes && drawnCodepoints < remain) {
+                unsigned char lead = static_cast<unsigned char>(segStart[drawBytes]);
+                size_t cpLen = 1;
+                if ((lead & 0xE0) == 0xC0) cpLen = 2;
+                else if ((lead & 0xF0) == 0xE0) cpLen = 3;
+                else if ((lead & 0xF8) == 0xF0) cpLen = 4;
+                if (drawBytes + cpLen > segBytes) cpLen = segBytes - drawBytes;
+                drawBytes += cpLen;
+                ++drawnCodepoints;
+            }
+            if (drawBytes == 0) break;
 
-            char segBuf[160];
-            size_t safeLen = (drawLen < sizeof(segBuf) - 1) ? drawLen : (sizeof(segBuf) - 1);
+            char segBuf[224];
+            size_t safeLen = (drawBytes < sizeof(segBuf) - 1) ? drawBytes : (sizeof(segBuf) - 1);
             std::memcpy(segBuf, segStart, safeLen);
             segBuf[safeLen] = '\0';
 
@@ -1415,7 +1490,7 @@ struct PalParkUI3DS {
                 C2D_DrawText(&segTxt, C2D_WithColor, curX, curY, depth, scale, scale, clrRegular);
                 curX += measureSegmentAdvance(segBuf, safeLen, scale);
             }
-            plainDrawn += drawLen;
+            plainDrawn += drawnCodepoints;
         }
     }
 
@@ -1551,8 +1626,8 @@ struct PalParkUI3DS {
 
     // --- STAGE 2: PROF. PJ LIBRARY LAB (SCRIPTS 1–14 · RomFS lab_intro.t3x) ---
     void drawLabIntro() {
-        char dynamicLineBuf[288];
-        const char* lineText = "Hello there, **Trainer**! Welcome to my **laboratory**!";
+        char dynamicLineBuf[384];
+        const char* lineText = "Hello there, **Trainer**! Welcome to my **Lab**!";
         int poseIdx = 1; // 0:neutral 1:happy 2:talkA 3:talkB 4:surprised 5:thinking 6:excited 7:confident 8:calm 9:concerned 10:serious 11:apologetic
         int gbaIdx = (selectedGbaIdx >= 0 && selectedGbaIdx < gbaCount && selectedGbaIdx < 5) ? selectedGbaIdx : 0;
         int ndsIdx = (selectedNdsIdx >= 0 && selectedNdsIdx < ndsCount && selectedNdsIdx < 5) ? selectedNdsIdx : 0;
@@ -1560,28 +1635,30 @@ struct PalParkUI3DS {
 
         switch (labScript) {
             case LabScript::Script1Greeting:
-                lineText = "Hello there, **Trainer**! Welcome to my **laboratory**!"; poseIdx = 0; break;
+                lineText = "Hello there, **Trainer**! Welcome to my **Lab**!"; poseIdx = 0; break;
             case LabScript::Script2Intro:
-                lineText = "The name's **Professor PJ**! I'm an aspiring **Pokemon** researcher, and the inventor of... **PKMigrate**!"; poseIdx = 2; break;
+                lineText = "The name's **Professor PJ**! I'm an aspiring **Pokémon** researcher, and the inventor of a little something I like to call... **PKMigrate**!"; poseIdx = 2; break;
             case LabScript::Script3WhatIs:
-                if (labLineIdx == 0) { lineText = "I'm sure you already have an idea of what **PKMigrate** does! Allow me to give you the short version."; poseIdx = 2; }
-                else if (labLineIdx == 1) { lineText = "**PKMigrate** is a **Pal Park** simulation for the **Nintendo 3DS**, developed right here in my very own laboratory!"; poseIdx = 3; }
-                else { lineText = "It recreates the **Pokemon migration** experience from your **GBA** games to compatible **Nintendo DS** titles!"; poseIdx = 3; }
+                if (labLineIdx == 0) { lineText = "I'm sure you already have an idea of what **PKMigrate** does, considering you've made your way here! But allow me to explain it to you anyway."; poseIdx = 2; }
+                else if (labLineIdx == 1) { lineText = "**PKMigrate** is a **Pal Park** simulation for the **Nintendo 3DS**, developed right here in my very own **Lab**!"; poseIdx = 3; }
+                else { lineText = "Basically, this app allows you to migrate your **Pokémon** from the **Game Boy Advance** games to the **Nintendo DS** titles!"; poseIdx = 3; }
                 break;
             case LabScript::Script4Invention:
-                if (labLineIdx == 0) { lineText = "The idea was simple! The **Nintendo 3DS** doesn't have a **Slot-2 port** for playing **Game Boy Advance** titles."; poseIdx = 5; }
-                else { lineText = "So I came up with a way to give your **Pokemon** a chance to travel straight into **Pal Park**!"; poseIdx = 1; }
+                if (labLineIdx == 0) { lineText = "You see, the idea behind this invention was rather simple! The **Nintendo 3DS** doesn't have a **slot-2 port** to insert your **GBA** titles, am I right?"; poseIdx = 5; }
+                else if (labLineIdx == 1) { lineText = "In other words, there's no way to migrate your **Pokémon** from **Ruby**, **Sapphire**, **Emerald**, **FireRed** and **LeafGreen** versions to the **DS** titles, including **Diamond**, **Pearl**, **Platinum**, **HeartGold** and **SoulSilver** Versions."; poseIdx = 11; }
+                else if (labLineIdx == 2) { lineText = "So, I've come up with a way to bridge that gap! You see, the **Nintendo 3DS** is a wonderful console, full of possibilities!"; poseIdx = 6; }
+                else { lineText = "And I thought... wouldn't it be a shame to let such a wonderful opportunity go to waste? But now with **PKMigrate**, the impossible becomes possible!"; poseIdx = 6; }
                 break;
             case LabScript::Script5Begin:
-                if (labLineIdx == 0) { lineText = "Well then! Enough about my invention. How about we put it to good use?"; poseIdx = 7; }
-                else { lineText = "Ready to begin your **Pokemon migration** adventure, **Trainer**, or would you like me to explain it one more time?"; poseIdx = 2; }
+                if (labLineIdx == 0) { lineText = "*Ehem-ehem* Well then, enough about my rambling! How about we use **PKMigrate** now and see for yourself!"; poseIdx = 7; }
+                else { lineText = "Are you ready to transfer your **Pokémon**, **Trainer**? Or would you like me to go over the details one more time?"; poseIdx = 2; }
                 break;
             case LabScript::Script5LetsGo:
                 lineText = "Wonderful! That's the spirit, **Trainer**! Let's get started!"; poseIdx = 1; break;
             case LabScript::Script5ExplainAgain:
                 lineText = "Of course! There's no need to rush. Allow me to walk you through how **PKMigrate** works!"; poseIdx = 8; break;
             case LabScript::Script6Scanning:
-                if (labLineIdx == 0) { lineText = "First things first! I'll use my trusty **3DS scanner** to look for your available **save files**."; poseIdx = 4; }
+                if (labLineIdx == 0) { lineText = "First things first! I'll need to use my trusty **3DS scanner** here to look for your available **save files**."; poseIdx = 4; }
                 else { lineText = "Let's see what we've got..."; poseIdx = 5; }
                 break;
             case LabScript::Script7ScanResults:
@@ -1600,16 +1677,16 @@ struct PalParkUI3DS {
                 else { lineText = "Looks like we've got everything we need!"; poseIdx = 7; }
                 break;
             case LabScript::Script8SelectGba:
-                lineText = "First, choose the **Game Boy Advance** game you'd like to migrate your **Pokemon** from!"; poseIdx = 5;
+                lineText = "First, choose the **Game Boy Advance Pokémon** game you'd like to migrate your **Pokémon** from!"; poseIdx = 5;
                 break;
             case LabScript::Script9SelectNds:
                 if (labLineIdx == 0) { lineText = "Excellent choice!"; poseIdx = 2; }
-                else { lineText = "Now, select the **Nintendo DS** game you'd like to transfer your **Pokemon** to!"; poseIdx = 5; }
+                else { lineText = "Now, let's decide where your **Pokémon** will be heading. Select the **Nintendo DS** game you'd like to transfer them to!"; poseIdx = 5; }
                 break;
             case LabScript::Script10ConfirmGames:
                 if (labLineIdx == 0) { lineText = "Alright, **Trainer**! Before we proceed, let's make sure everything is in order."; poseIdx = 0; }
                 else {
-                    std::snprintf(dynamicLineBuf, sizeof(dynamicLineBuf), "Are **%s** and **%s** the games you've chosen for **Pokemon migration**?", curGbaTitle, ndsGameTitle[ndsIdx]);
+                    std::snprintf(dynamicLineBuf, sizeof(dynamicLineBuf), "Are **%s** and **%s** the games you've chosen for your **Pokémon migration**?", curGbaTitle, ndsGameTitle[ndsIdx]);
                     lineText = dynamicLineBuf;
                     poseIdx = 2;
                 }
@@ -1620,77 +1697,81 @@ struct PalParkUI3DS {
                 break;
             case LabScript::Script10ConfirmNo:
                 if (labLineIdx == 0) { lineText = "Not quite what you had in mind? No problem, **Trainer**!"; poseIdx = 8; }
-                else { lineText = "Let's go back and make the necessary changes so your **Pokemon** end up in the right place!"; poseIdx = 0; }
+                else { lineText = "Let's go back and make the necessary changes. After all, we want to make sure your **Pokémon** end up in the right place!"; poseIdx = 0; }
                 break;
             case LabScript::Script11PokemonSelection:
                 if (labLineIdx == 0) { lineText = "Splendid! Everything seems to be in order!"; poseIdx = 1; }
-                else { lineText = "Next, I'll guide you to the **PC Storage System** to choose **SIX Pokemon** for **Pal Park**!"; poseIdx = 1; }
+                else { lineText = "Next, I'll guide you to the **Pal Park Box System**, where you'll get to choose **SIX Pokémon** from your **PC Storage** and send them to the **Pal Park**!"; poseIdx = 1; }
                 break;
             case LabScript::Script12Denied:
                 if (labLineIdx == 0) {
-                    std::snprintf(dynamicLineBuf, sizeof(dynamicLineBuf), "Oh no! I'm sorry, **Trainer**, you're not quite ready to migrate into **%s** just yet!", ndsGameTitle[ndsIdx]);
+                    std::snprintf(dynamicLineBuf, sizeof(dynamicLineBuf), "Oh no! I'm sorry, **Trainer**, but it seems you're not quite ready to migrate your **Pokémon** into **%s** just yet!", ndsGameTitle[ndsIdx]);
                     lineText = dynamicLineBuf;
                     poseIdx = 9;
                 }
-                else if (labLineIdx == 1) { lineText = "Remember, before you can receive **Pokemon** from **GBA** games, you must first obtain the **National Pokedex**!"; poseIdx = 3; }
-                else { lineText = "Once you've obtained the **National Pokedex**, come back and we'll transfer them right away!"; poseIdx = 7; }
+                else if (labLineIdx == 1) { lineText = "Remember, before you can receive **Pokémon** from **GBA** games, you must first obtain the **National Pokédex** in your **Gen IV** adventure!"; poseIdx = 3; }
+                else { lineText = "Once you've obtained the **National Pokédex**, come right back and we'll transfer your **Pokémon** right away!"; poseIdx = 7; }
                 break;
             case LabScript::Script12PalParkOccupied:
                 if (labLineIdx == 0) {
-                    std::snprintf(dynamicLineBuf, sizeof(dynamicLineBuf), "Hold on a moment, **Trainer**! There are already **SIX Pokemon** waiting inside **Pal Park** in **%s**!", ndsGameTitle[ndsIdx]);
+                    std::snprintf(dynamicLineBuf, sizeof(dynamicLineBuf), "Hold on a moment, **Trainer**! My **3DS scanner** shows there are already **SIX Pokémon** waiting inside **Pal Park** in your **%s**!", ndsGameTitle[ndsIdx]);
                     lineText = dynamicLineBuf;
                     poseIdx = 9;
                 }
-                else if (labLineIdx == 1) { lineText = "Before migrating a new group, you must visit **Pal Park** and catch **all six Pokemon** in a **Catching Show** first!"; poseIdx = 3; }
-                else { lineText = "Once you've caught them and **saved your game**, drop back by my lab and we'll transfer your next batch!"; poseIdx = 7; }
+                else if (labLineIdx == 1) { lineText = "Before we can migrate a new group of **Pokémon**, you must visit **Pal Park** in that game and catch **all six** of them in a **Catching Show** first!"; poseIdx = 3; }
+                else { lineText = "Once you've caught the **Pokémon** waiting there and **saved your game**, drop right back by my **Lab** and we'll transfer your next batch!"; poseIdx = 7; }
                 break;
             case LabScript::Script13ConfirmPokemon:
-                lineText = "Alright, **Trainer**! Are these the **SIX Pokemon** you've chosen for **Pal Park** transfer?"; poseIdx = 2; break;
+                std::snprintf(dynamicLineBuf, sizeof(dynamicLineBuf), "Alright, **Trainer**! These are the **SIX Pokémon** you've chosen to Migrate from **%s** towards **%s**. Is this your final selection?", curGbaTitle, ndsGameTitle[ndsIdx]);
+                lineText = dynamicLineBuf;
+                poseIdx = 2;
+                break;
             case LabScript::Script13Launch:
-                lineText = "Wonderful! Time to send your **Pokemon** straight to **Pal Park**!"; poseIdx = 6; break;
+                lineText = "Wonderful! Let's get this migration underway! Time to send your **Pokémon** straight to the **Pal Park**!"; poseIdx = 6; break;
             case LabScript::Script13Animating:
-                lineText = "Transferring your **six Pokemon** to **Pal Park**..."; poseIdx = 5; break;
+                lineText = "Transferring your **six Pokémon** to **Pal Park**..."; poseIdx = 5; break;
             case LabScript::Script13Complete: {
-                if (labLineIdx == 0) { lineText = "Excellent! The migration was a **success**! All **six Pokemon** have been safely transferred!"; poseIdx = 6; }
+                if (labLineIdx == 0) { lineText = "Excellent! The migration was a **success**! All **SIX Pokémon** have been safely transferred!"; poseIdx = 6; }
                 else if (labLineIdx == 1) {
-                    std::snprintf(dynamicLineBuf, sizeof(dynamicLineBuf), "You may now exit and continue your journey to **Pal Park** in your **%s**!", ndsGameTitle[ndsIdx]);
+                    std::snprintf(dynamicLineBuf, sizeof(dynamicLineBuf), "You may now exit and continue your journey in your **%s**!", ndsGameTitle[ndsIdx]);
                     lineText = dynamicLineBuf;
                     poseIdx = 1;
                 }
                 else if (labLineIdx == 2) {
-                    std::snprintf(dynamicLineBuf, sizeof(dynamicLineBuf), "Remember. Your destination will be **%s** in **%s**.", ndsDestArea[ndsIdx], ndsGameTitle[ndsIdx]);
+                    std::snprintf(dynamicLineBuf, sizeof(dynamicLineBuf), "Remember, your destination will be at **%s**.", ndsDestArea[ndsIdx]);
                     lineText = dynamicLineBuf;
                     poseIdx = 3;
                 }
-                else if (labLineIdx == 3) { lineText = "Your **Pokemon** are waiting for you, **Trainer**! Have a wonderful time at **Pal Park**!"; poseIdx = 8; }
-                else if (labLineIdx == 4) { lineText = "Feel free to drop by my laboratory anytime if you've got more **Pokemon** to migrate!"; poseIdx = 1; }
+                else if (labLineIdx == 3) { lineText = "Your **Pokémon** are waiting for you, **Trainer**! Have a wonderful time at **Pal Park**, and do take good care of them!"; poseIdx = 8; }
+                else if (labLineIdx == 4) { lineText = "Feel free to drop by my **Lab** anytime, **Trainer**! If you've got more **Pokémon** you'd like to migrate, I'll be more than happy to help!"; poseIdx = 1; }
                 else { lineText = "Until next time, and **happy gaming**!"; poseIdx = 7; }
                 break;
             }
             case LabScript::Script14Returning:
-                if (labLineIdx == 0) { lineText = "Well, well! If it isn't my favorite **Trainer**! Welcome back to the **laboratory**!"; poseIdx = 1; }
-                else { lineText = "Ready to send some more **Pokemon** on a journey through **PKMigrate**?"; poseIdx = 7; }
+                if (labLineIdx == 0) { lineText = "Well, well! If it isn't my favorite **Trainer**! Welcome back to the **Lab**!"; poseIdx = 1; }
+                else { lineText = "Ready to send some more **Pokémon** on a journey through **PKMigrate**?"; poseIdx = 7; }
                 break;
             case LabScript::Script14Yes:
                 if (labLineIdx == 0) { lineText = "Excellent! I knew that this app would come in handy for a **Trainer** like you! haha!"; poseIdx = 6; }
-                else { lineText = "Let me fire up my **3DS scanner** and check your **Nintendo 3DS** for available **save files** again..."; poseIdx = 5; }
+                else { lineText = "Now, while you get comfortable, let me fire up my **3DS scanner** and check your **Nintendo 3DS** for available **save files** again..."; poseIdx = 5; }
                 break;
             case LabScript::Script14ScanDone:
                 if (labLineIdx == 0) { lineText = "Aha! There we are! I've found your **save files**!"; poseIdx = 4; }
-                else if (labLineIdx == 1) { lineText = "Alright, **Trainer**! We've done this before, so let's not keep those **Pokemon** waiting!"; poseIdx = 7; }
+                else if (labLineIdx == 1) { lineText = "Alright, **Trainer**! We've done this before, so let's not keep those **Pokémon** waiting!"; poseIdx = 7; }
                 else { lineText = "Tell me, which **games** are we working with this time?"; poseIdx = 2; }
                 break;
             case LabScript::Script14Later:
-                lineText = "Not a problem, **Trainer**! My laboratory isn't going anywhere. Drop by whenever you're ready!"; poseIdx = 8; break;
+                lineText = "Not a problem, **Trainer**! My **Lab** isn't going anywhere. Drop by whenever you're ready!"; poseIdx = 8; break;
         }
 
         // Pre-wrap dialogue across the usable inner width (344px inside the 4-corner Poké Ball cream frame)
-        // preserving **bold** highlights across line breaks while measuring only visible characters
-        char wrappedBuf[320];
-        wrapDialogueToWidth(lineText, wrappedBuf, sizeof(wrappedBuf), 344.0f, 0.54f);
+        // preserving **bold** highlights and explicit \n breaks while auto-fitting scale so long lines never overflow
+        char wrappedBuf[448];
+        float fittedBodyY = 182.0f;
+        float fittedBodyScale = fitDialogueScale(lineText, wrappedBuf, sizeof(wrappedBuf), 344.0f, fittedBodyY);
 
         labFrame += 1.0f;
-        // Fast typewriter reveal on 3DS (~135 plain chars/sec @ 60fps, authentic Pokemon Fast text speed)
+        // Fast typewriter reveal on 3DS (~135 plain chars/sec @ 60fps, authentic Pokémon Fast text speed)
         labTotalChars = countPlainDialogueChars(wrappedBuf);
         if (labFrame >= 16.0f && !labTextDone) {
             labTypeTicks += 1.0f;
@@ -1706,7 +1787,7 @@ struct PalParkUI3DS {
             if (labScanTicks >= 95.0f && labTextDone) {
                 labScanDoneHold += 1.0f;
                 if (labScanDoneHold >= 34.0f) {
-                    playDialogueSfx();
+                    playItemFoundSfx();
                     enterLabScript(labScript == LabScript::Script14Yes ? LabScript::Script14ScanDone : LabScript::Script7ScanResults);
                 }
             }
@@ -1715,7 +1796,7 @@ struct PalParkUI3DS {
             labTransferTicks += 1.0f;
             if (labTransferTicks >= 105.0f && labTextDone) {
                 markLabVisited();
-                playDialogueSfx();
+                playSaveGameSfx();
                 enterLabScript(LabScript::Script13Complete);
             }
         }
@@ -1873,14 +1954,13 @@ struct PalParkUI3DS {
                 );
             }
             if (dialogueBuf) {
-                constexpr float bodyScale = 0.54f;
                 constexpr float tagScale  = 0.50f;
                 float tagTextW = measureTextWidth("Prof. PJ", tagScale);
                 float tagTextX = 18.0f + (120.4f - tagTextW) * 0.5f;
-                float bodyY = 182.0f + dlgOffsetY;
+                float bodyY = fittedBodyY + dlgOffsetY;
                 drawBoldNameTag("Prof. PJ", tagTextX, 156.5f + dlgOffsetY, 0.5f, tagScale);
                 if (labVisibleChars > 0) {
-                    drawStyledDialogue(wrappedBuf, labVisibleChars, 26.0f, bodyY, 0.5f, bodyScale);
+                    drawStyledDialogue(wrappedBuf, labVisibleChars, 26.0f, bodyY, 0.5f, fittedBodyScale);
                 }
             }
         }
@@ -2635,21 +2715,17 @@ struct PalParkUI3DS {
             C2D_DrawSprite(&sprNameTag);
         }
         if (dialogueBuf) {
-            char prompt[224];
-            char wrappedPrompt[288];
-            int gbaIdx = (selectedGbaIdx >= 0 && selectedGbaIdx < gbaCount && selectedGbaIdx < 5) ? selectedGbaIdx : 0;
-            const char* curGbaTitle = gbaTitleFromBoxartIdx(gbaBoxartIdx[gbaIdx]);
-            if (stagedCount >= 6) {
-                std::snprintf(prompt, sizeof(prompt), "All **SIX Pokemon** are locked into the boxes on the right! Tap **MIGRATE** when you're ready to transfer!");
-            } else {
-                std::snprintf(prompt, sizeof(prompt), "Choose **SIX Pokemon** from **%s** below! Selected **Pokemon** will appear in the **6 boxes** on the right.", curGbaTitle);
-            }
-            wrapDialogueToWidth(prompt, wrappedPrompt, sizeof(wrappedPrompt), 344.0f, 0.54f);
+            const char* prompt = (stagedCount >= 6)
+                ? "You have selected **SIX Pokémon**! Tap **Migrate** when you are ready to complete the transfer process."
+                : "Choose **SIX Pokémon** from your **PC Storage** below! Selected **Pokémon** will appear in the **6 boxes** on the right side of the bottom screen.";
+            char wrappedPrompt[384];
+            float promptBodyY = 182.0f;
+            float promptScale = fitDialogueScale(prompt, wrappedPrompt, sizeof(wrappedPrompt), 344.0f, promptBodyY);
             constexpr float tagScale = 0.50f;
             float tagTextW = measureTextWidth("Prof. PJ", tagScale);
             float tagTextX = 18.0f + (120.4f - tagTextW) * 0.5f;
             drawBoldNameTag("Prof. PJ", tagTextX, 156.5f, 0.5f, tagScale);
-            drawStyledDialogue(wrappedPrompt, countPlainDialogueChars(wrappedPrompt), 26.0f, 182.0f, 0.5f, 0.54f);
+            drawStyledDialogue(wrappedPrompt, countPlainDialogueChars(wrappedPrompt), 26.0f, promptBodyY, 0.5f, promptScale);
         }
     }
 };

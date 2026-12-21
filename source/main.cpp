@@ -144,18 +144,18 @@ static int infer_gba_boxart_idx(const std::string& fileName) {
 static void infer_nds_display_info(const DetectedSaveEntry& entry, int& outBoxart, const char*& outTitle, const char*& outDest) {
     std::string lo = to_lower_copy(entry.fileName);
     if (entry.g4Spec.game == Gen4Game::Platinum) {
-        outBoxart = 5; outTitle = "Pokemon Platinum"; outDest = "Route 221";
+        outBoxart = 5; outTitle = "Pokémon Platinum"; outDest = "Route 221";
     } else if (entry.g4Spec.game == Gen4Game::HGSS) {
         if (lo.find("soulsilver") != std::string::npos || lo.find("soul silver") != std::string::npos || lo.find("soul_silver") != std::string::npos || lo.find("_ss") != std::string::npos) {
-            outBoxart = 9; outTitle = "Pokemon SoulSilver"; outDest = "Fuchsia City";
+            outBoxart = 9; outTitle = "Pokémon SoulSilver"; outDest = "Fuchsia City";
         } else {
-            outBoxart = 6; outTitle = "Pokemon HeartGold"; outDest = "Fuchsia City";
+            outBoxart = 6; outTitle = "Pokémon HeartGold"; outDest = "Fuchsia City";
         }
     } else {
         if (lo.find("pearl") != std::string::npos) {
-            outBoxart = 8; outTitle = "Pokemon Pearl"; outDest = "Route 221";
+            outBoxart = 8; outTitle = "Pokémon Pearl"; outDest = "Route 221";
         } else {
-            outBoxart = 7; outTitle = "Pokemon Diamond"; outDest = "Route 221";
+            outBoxart = 7; outTitle = "Pokémon Diamond"; outDest = "Route 221";
         }
     }
 }
@@ -195,7 +195,7 @@ int main(int argc, char* argv[]) {
             uint16_t tid = 0;
             read_gen4_trainer_info(entry.bytes.data(), entry.bytes.size(), entry.g4Spec, entry.g4ActiveSlot, otName, tid);
             int boxIdx = 5;
-            const char* title = "Pokemon Platinum";
+            const char* title = "Pokémon Platinum";
             const char* dest = "Route 221";
             infer_nds_display_info(entry, boxIdx, title, dest);
             ui.ndsBoxartIdx[i] = boxIdx;
