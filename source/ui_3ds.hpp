@@ -164,6 +164,23 @@ struct PalParkUI3DS {
     C2D_Sprite sprTransferSuccessBadge{};
     C2D_Sprite sprTransferVanishRing{};
 
+    // Inset UV subtextures so GPU_LINEAR atlas filtering never bleeds neighboring sprites
+    Tex3DS_SubTexture subtexLogo{};
+    Tex3DS_SubTexture subtexLoadingPokeball{};
+    Tex3DS_SubTexture subtexTransferVanishRing{};
+
+    static void insetSpriteUV(C2D_Sprite* spr, Tex3DS_SubTexture* storage, float insetPx = 1.5f) {
+        if (!spr || !spr->image.tex || !spr->image.subtex || !storage) return;
+        *storage = *spr->image.subtex;
+        float du = insetPx / static_cast<float>(spr->image.tex->width);
+        float dv = insetPx / static_cast<float>(spr->image.tex->height);
+        if (storage->left < storage->right) { storage->left += du; storage->right -= du; }
+        else                                { storage->left -= du; storage->right += du; }
+        if (storage->top < storage->bottom) { storage->top  += dv; storage->bottom -= dv; }
+        else                                { storage->top  -= dv; storage->bottom += dv; }
+        spr->image.subtex = storage;
+    }
+
     // Six staged Pokémon shown on Script 13 confirmation & in-place vanish animation (using uploaded pokemon_sprites.t3x)
     u16 stagedPreviewDex[6] = { 384, 282, 330, 376, 350, 373 };
     char stagedPreviewNames[6][16] = { "RAYQUAZA", "GARDEVOIR", "FLYGON", "METAGROSS", "MILOTIC", "SALAMENCE" };
@@ -541,18 +558,21 @@ struct PalParkUI3DS {
         if (sprCount == 0) return;
         if (sprIdx >= sprCount) sprIdx = (sprCount > 404 ? 404 : 0);
 
-        float cxNorm = 0.5f;
-        float cyNorm = 0.5f;
-        if (sprIdx < sizeof(POKEMON_SPRITE_DX2)) {
-            cxNorm = 0.5f + (static_cast<float>(POKEMON_SPRITE_DX2[sprIdx]) * 0.5f) / 40.0f;
-            cyNorm = 0.5f + (static_cast<float>(POKEMON_SPRITE_DY2[sprIdx]) * 0.5f) / 30.0f;
-        }
+        // Integer pixel visual-centering offset (avoids .5 half-pixel texel seams under GPU_NEAREST!)
+        int dxPx = (sprIdx < sizeof(POKEMON_SPRITE_DX2)) ? (static_cast<int>(POKEMON_SPRITE_DX2[sprIdx]) / 2) : 0;
+        int dyPx = (sprIdx < sizeof(POKEMON_SPRITE_DY2)) ? (static_cast<int>(POKEMON_SPRITE_DY2[sprIdx]) / 2) : 0;
 
         C2D_Sprite monSpr;
         C2D_SpriteFromSheet(&monSpr, pokemonSheet, sprIdx);
-        C2D_SpriteSetCenter(&monSpr, cxNorm, cyNorm);
-        C2D_SpriteSetPos(&monSpr, std::floor(cx + 0.5f), std::floor(cy + 0.5f));
+        float baseW = monSpr.image.subtex ? static_cast<float>(monSpr.image.subtex->width) : 40.0f;
+        float baseH = monSpr.image.subtex ? static_cast<float>(monSpr.image.subtex->height) : 30.0f;
+        float centerX = std::floor(baseW * 0.5f) + static_cast<float>(dxPx);
+        float centerY = std::floor(baseH * 0.5f) + static_cast<float>(dyPx);
+
+        // Snap top-left to exact integer LCD pixels with (0,0) origin for distortion-free 1x / 2x pixel art
         C2D_SpriteSetScale(&monSpr, scale, scale);
+        C2D_SpriteSetCenterRaw(&monSpr, 0.0f, 0.0f);
+        C2D_SpriteSetPos(&monSpr, std::floor(cx - centerX * scale + 0.5f), std::floor(cy - centerY * scale + 0.5f));
         C2D_SpriteSetDepth(&monSpr, depth);
         if (tint) C2D_DrawSpriteTinted(&monSpr, tint);
         else C2D_DrawSprite(&monSpr);
@@ -924,10 +944,11 @@ struct PalParkUI3DS {
             C2D_SpriteSetPos(&sprBotBg, 0.0f, 0.0f);
             C2D_SpriteSetDepth(&sprBotBg, 0.05f);
 
-            // PKMigrate HD 2x title logo (720x358) -> scaled cleanly to 351x175 centered on the light tan top screen
+            // PKMigrate HD 2x title logo (760x304) -> scaled cleanly to 369x147 centered on the light tan top screen
             C2D_SpriteFromSheet(&sprLogo, startupSheet, IDX_STARTUP_LOGO);
+            insetSpriteUV(&sprLogo, &subtexLogo, 1.5f);
             C2D_SpriteSetCenter(&sprLogo, 0.5f, 0.0f);
-            C2D_SpriteSetScale(&sprLogo, 0.488f, 0.488f);
+            C2D_SpriteSetScale(&sprLogo, 0.485f, 0.485f);
             C2D_SpriteSetDepth(&sprLogo, 0.30f);
 
             // Copyright native 600x180 -> scaled to 176x53 centered along bottom
@@ -1054,6 +1075,7 @@ struct PalParkUI3DS {
             }
 
             C2D_SpriteFromSheet(&sprLoadingPokeball, boxartSheet, 13);
+            insetSpriteUV(&sprLoadingPokeball, &subtexLoadingPokeball, 1.5f);
             C2D_SpriteSetCenter(&sprLoadingPokeball, 0.5f, 0.5f);
             C2D_SpriteSetDepth(&sprLoadingPokeball, 0.35f);
 
@@ -1075,6 +1097,7 @@ struct PalParkUI3DS {
                 C2D_SpriteSetDepth(&sprTransferSuccessBadge, 0.45f);
 
                 C2D_SpriteFromSheet(&sprTransferVanishRing, boxartSheet, 19);
+                insetSpriteUV(&sprTransferVanishRing, &subtexTransferVanishRing, 1.0f);
                 C2D_SpriteSetCenter(&sprTransferVanishRing, 0.5f, 0.5f);
                 C2D_SpriteSetDepth(&sprTransferVanishRing, 0.22f);
             }
@@ -1554,7 +1577,7 @@ struct PalParkUI3DS {
                 C2D_DrawSpriteTinted(&sprBankTile, &tileTint);
             }
 
-            C2D_SpriteSetPos(&sprLogo, logoX, 21.0f + logoFloatY);
+            C2D_SpriteSetPos(&sprLogo, logoX, 34.0f + logoFloatY);
             C2D_DrawSprite(&sprLogo);
 
             // Fade-in copyright bar after logo starts landing
@@ -2034,20 +2057,20 @@ struct PalParkUI3DS {
                 float cy = 68.0f + static_cast<float>(row) * 90.0f;
                 if (boxartSheet && C2D_SpriteSheetCount(boxartSheet) > 13) {
                     C2D_SpriteSetPos(&sprLoadingPokeball, cx, cy);
-                    C2D_SpriteSetScale(&sprLoadingPokeball, 1.24f, 1.24f);
+                    C2D_SpriteSetScale(&sprLoadingPokeball, 1.28f, 1.28f);
                     C2D_SpriteSetRotation(&sprLoadingPokeball, 0.0f);
                     C2D_SpriteSetDepth(&sprLoadingPokeball, 0.25f);
                     C2D_DrawSprite(&sprLoadingPokeball);
                 }
                 u16 dex = stagedPreviewDex[i];
                 if (pokemonSheet && dex >= 1) {
-                    drawPokemonSpriteCentered(static_cast<size_t>(dex - 1), cx, cy, 1.38f, 0.32f, nullptr);
+                    drawPokemonSpriteCentered(static_cast<size_t>(dex - 1), cx, cy, 2.0f, 0.32f, nullptr);
                 }
                 if (dialogueBuf) {
                     constexpr float nameScale = 0.42f;
                     float nw = measureTextWidth(stagedPreviewNames[i], nameScale);
                     float nx = cx - nw * 0.5f;
-                    float ny = cy + 32.0f;
+                    float ny = cy + 35.0f;
                     C2D_Text nameTxt;
                     if (uiFont) C2D_TextFontParse(&nameTxt, uiFont, dialogueBuf, stagedPreviewNames[i]);
                     else C2D_TextParse(&nameTxt, dialogueBuf, stagedPreviewNames[i]);
@@ -2089,20 +2112,20 @@ struct PalParkUI3DS {
                         C2D_DrawSpriteTinted(&sprTransferVanishRing, &rTint);
 
                         C2D_SpriteSetPos(&sprLoadingPokeball, cx, cy);
-                        C2D_SpriteSetScale(&sprLoadingPokeball, shrinkScale * 1.24f, shrinkScale * 1.24f);
+                        C2D_SpriteSetScale(&sprLoadingPokeball, shrinkScale * 1.28f, shrinkScale * 1.28f);
                         C2D_SpriteSetRotation(&sprLoadingPokeball, 0.0f);
                         C2D_SpriteSetDepth(&sprLoadingPokeball, 0.26f);
                         C2D_DrawSpriteTinted(&sprLoadingPokeball, &vTint);
                     }
                     u16 dex = stagedPreviewDex[i];
                     if (pokemonSheet && dex >= 1) {
-                        drawPokemonSpriteCentered(static_cast<size_t>(dex - 1), cx, cy, shrinkScale * 1.38f, 0.32f, &vTint);
+                        drawPokemonSpriteCentered(static_cast<size_t>(dex - 1), cx, cy, shrinkScale * 2.0f, 0.32f, &vTint);
                     }
                     if (dialogueBuf && aByte > 4) {
                         constexpr float nameScale = 0.42f;
                         float nw = measureTextWidth(stagedPreviewNames[i], nameScale);
                         float nx = cx - nw * 0.5f;
-                        float ny = cy + 32.0f;
+                        float ny = cy + 35.0f;
                         C2D_Text nameTxt;
                         if (uiFont) C2D_TextFontParse(&nameTxt, uiFont, dialogueBuf, stagedPreviewNames[i]);
                         else C2D_TextParse(&nameTxt, dialogueBuf, stagedPreviewNames[i]);
