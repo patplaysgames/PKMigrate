@@ -6,7 +6,12 @@ It migrates six Pokémon from Generation 3 Game Boy Advance saves directly into 
 
 **Features**
 
-I. Custom Dual-Screen UI, with immersive dialogue interaction, inspired by the Pokémon Box: Ruby and Sapphire, and Pokémon Bank.
+I. Custom Dual-Screen UI
+- Top and bottom screen layouts with coordinated backgrounds, interface elements, colors, and visual styling
+- Immersive Character Dialogue: Features Prof. PJ as the application's guide, introducing the migration process through character-driven dialogue rather than relying on conventional menus and technical instructions.
+- Interactive Dialogue Progression: Dialogue advances through dedicated user input, accompanied by custom sound effects and carefully timed transitions.
+- Smooth Screen Transitions: Coordinated fade-in and fade-out animations create continuity between the startup sequence, Laboratory introduction, and subsequent application screens.
+- Native Nintendo 3DS Typography: Uses the console's built-in shared system menu font to render interface text and dialogue directly through the native 3DS graphics environment.
 
 II. Complete Gen 3 → Gen 4 Migration Pipeline
 - Scans exclusively within sdmc:/roms for compatible .sav and .srm files.
@@ -39,6 +44,5 @@ When a migration is executed:
 PKMigrate is a passion project dedicated to recreating and preserving a small part of the original Pokémon experience.
 It is not intended to replace existing Pokémon save management utilities. Instead, it provides a dedicated migration experience inspired by the original Generation 3 to Generation 4 transition.
 The goal is simple: make migrating Pokémon feel like an actual journey between generations again.
-
 
 © 2026 | patplaysgames
