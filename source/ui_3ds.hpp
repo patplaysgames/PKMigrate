@@ -11,7 +11,7 @@
 //   STAGE 1 (StartupTitle): RomFS startup.t3x artwork with quick boot fade-in, slide-from-right logo & bopping/shining PRESS START
 //   STAGE 2 (LabIntro):     RomFS lab_bg.t3x + lab_intro.t3x + lab_portraits.t3x Library Lab + Prof. PJ portrait + Green Scanlines bottom screen
 //   STAGE 3 (BoxPicker):    400x240 Prof. PJ Lab Top + 320x240 Official Pal Park 6x5 Touch Box Picker (RomFS box_picker.t3x)
-// Palette preset: Pal Park Classic
+// Palette preset: Emerald
 
 constexpr float TOP_W = 400.0f;
 constexpr float TOP_H = 240.0f;
@@ -21,21 +21,20 @@ constexpr float BOT_H = 240.0f;
 // Explicit 0-based sprite indices matching the exact line order of each gfx/*.t3s manifest
 // (avoids depending on tex3ds -H generated macro naming across devkitPro versions)
 constexpr size_t IDX_STARTUP_TOP_BG      = 0;
-constexpr size_t IDX_STARTUP_BOT_BG      = 1;
-constexpr size_t IDX_STARTUP_LOGO        = 2;
-constexpr size_t IDX_STARTUP_COPYRIGHT   = 3;
-constexpr size_t IDX_STARTUP_PRESS_START = 4;
-constexpr size_t IDX_STARTUP_BANK_TILE   = 5;
-constexpr size_t COUNT_STARTUP_SHEET     = 6;
+constexpr size_t IDX_STARTUP_LOGO        = 1;
+constexpr size_t IDX_STARTUP_COPYRIGHT   = 2;
+constexpr size_t IDX_STARTUP_PRESS_START = 3;
+constexpr size_t IDX_STARTUP_BANK_TILE   = 4;
+constexpr size_t COUNT_STARTUP_SHEET     = 5;
 
+constexpr size_t IDX_BOT_BG_HD           = 0;
 constexpr size_t IDX_LAB_BG_HD           = 0;
 
-constexpr size_t IDX_LAB_BOT_SCANLINES   = 0;
-constexpr size_t IDX_LAB_DIALOGUE_BOX    = 1;
-constexpr size_t IDX_LAB_NAME_TAG        = 2;
-constexpr size_t IDX_LAB_ADVANCE_ARROWS  = 3;
-constexpr size_t IDX_LAB_CHOICE_FRAME    = 4;
-constexpr size_t COUNT_LAB_INTRO_SHEET   = 5;
+constexpr size_t IDX_LAB_DIALOGUE_BOX    = 0;
+constexpr size_t IDX_LAB_NAME_TAG        = 1;
+constexpr size_t IDX_LAB_ADVANCE_ARROWS  = 2;
+constexpr size_t IDX_LAB_CHOICE_FRAME    = 3;
+constexpr size_t COUNT_LAB_INTRO_SHEET   = 4;
 
 constexpr size_t COUNT_LAB_PORTRAITS     = 12;
 
@@ -48,9 +47,25 @@ constexpr size_t IDX_BOX_BTN_MIGRATE     = 5;
 constexpr size_t IDX_BOX_BTN_CLEAR       = 6;
 constexpr size_t COUNT_BOX_PICKER_SHEET  = 7;
 
-static const u32 CLR_TOP_BG    = C2D_Color32(21, 34, 51, 255);
-static const u32 CLR_FRAME     = C2D_Color32(225, 29, 116, 255);
-static const u32 CLR_TRAY      = C2D_Color32(246, 220, 140, 255);
+static const u32 CLR_TOP_BG          = C2D_Color32(15, 23, 42, 255);
+static const u32 CLR_FRAME           = C2D_Color32(15, 155, 110, 255);
+static const u32 CLR_FRAME_RUBY      = C2D_Color32(225, 29, 116, 255); // Ruby (default magenta-ruby)
+static const u32 CLR_FRAME_SAPPHIRE  = C2D_Color32(29, 111, 225, 255); // Sapphire royal blue
+static const u32 CLR_FRAME_EMERALD   = C2D_Color32(15, 155, 110, 255); // Emerald jade green
+static const u32 CLR_FRAME_FIRERED   = C2D_Color32(220, 53, 34, 255);  // FireRed vermilion crimson
+static const u32 CLR_FRAME_LEAFGREEN = C2D_Color32(78, 168, 40, 255);  // LeafGreen vibrant leaf
+static const u32 CLR_TRAY            = C2D_Color32(246, 220, 140, 255);
+
+static inline u32 frameColorForGbaBoxart(int boxartIdx) {
+    switch (boxartIdx) {
+        case 0: return CLR_FRAME_EMERALD;   // boxart/emerald.png
+        case 1: return CLR_FRAME_RUBY;      // boxart/ruby.png
+        case 2: return CLR_FRAME_SAPPHIRE;  // boxart/sapphire.png
+        case 3: return CLR_FRAME_FIRERED;   // boxart/firered.png
+        case 4: return CLR_FRAME_LEAFGREEN; // boxart/leafgreen.png
+        default: return CLR_FRAME;
+    }
+}
 static const u32 CLR_INFOBAR   = C2D_Color32(90, 102, 125, 255);
 static const u32 CLR_RING_PINK = C2D_Color32(244, 143, 177, 235);
 static const u32 CLR_RING_RED  = C2D_Color32(220, 38, 38, 255);
@@ -121,6 +136,7 @@ struct PalParkUI3DS {
     C3D_RenderTarget* topTarget = nullptr;
     C3D_RenderTarget* botTarget = nullptr;
     C2D_SpriteSheet   startupSheet = nullptr;
+    C2D_SpriteSheet   botBgSheet = nullptr;
     C2D_SpriteSheet   labBgSheet = nullptr;
     C2D_SpriteSheet   labSheet = nullptr;
     C2D_SpriteSheet   labPortraitsSheet = nullptr;
@@ -940,10 +956,6 @@ struct PalParkUI3DS {
                 C3D_TexSetFilter(sprTopBg.image.tex, GPU_LINEAR, GPU_LINEAR);
             }
 
-            C2D_SpriteFromSheet(&sprBotBg, startupSheet, IDX_STARTUP_BOT_BG);
-            C2D_SpriteSetPos(&sprBotBg, 0.0f, 0.0f);
-            C2D_SpriteSetDepth(&sprBotBg, 0.05f);
-
             // PKMigrate HD 2x title logo (760x304) -> scaled cleanly to 342x137 centered on the light tan top screen
             C2D_SpriteFromSheet(&sprLogo, startupSheet, IDX_STARTUP_LOGO);
             insetSpriteUV(&sprLogo, &subtexLogo, 1.5f);
@@ -971,6 +983,31 @@ struct PalParkUI3DS {
             C2D_SpriteSetDepth(&sprBankTile, 0.15f);
         }
 
+        // Dedicated HD 2x supersampled (640x480 RGBA8888) Golden Scanline bottom screen backdrop shared by Startup & Lab Intro
+        botBgSheet = C2D_SpriteSheetLoad("romfs:/gfx/bot_bg.t3x");
+        if (botBgSheet && C2D_SpriteSheetCount(botBgSheet) > IDX_BOT_BG_HD) {
+            C2D_SpriteFromSheet(&sprBotBg, botBgSheet, IDX_BOT_BG_HD);
+            C2D_SpriteSetPos(&sprBotBg, 0.0f, 0.0f);
+            C2D_SpriteSetDepth(&sprBotBg, 0.05f);
+            C2D_SpriteSetScale(
+                &sprBotBg,
+                BOT_W / static_cast<float>(sprBotBg.image.subtex->width),
+                BOT_H / static_cast<float>(sprBotBg.image.subtex->height)
+            );
+            if (sprBotBg.image.tex) {
+                C3D_TexSetFilter(sprBotBg.image.tex, GPU_LINEAR, GPU_LINEAR);
+            }
+
+            C2D_SpriteFromSheet(&sprBotScanlines, botBgSheet, IDX_BOT_BG_HD);
+            C2D_SpriteSetPos(&sprBotScanlines, 0.0f, 0.0f);
+            C2D_SpriteSetDepth(&sprBotScanlines, 0.05f);
+            C2D_SpriteSetScale(
+                &sprBotScanlines,
+                BOT_W / static_cast<float>(sprBotScanlines.image.subtex->width),
+                BOT_H / static_cast<float>(sprBotScanlines.image.subtex->height)
+            );
+        }
+
         labBgSheet = C2D_SpriteSheetLoad("romfs:/gfx/lab_bg.t3x");
         if (labBgSheet && C2D_SpriteSheetCount(labBgSheet) > IDX_LAB_BG_HD) {
             // HD 2x supersampled (800x480) Laboratory backdrop scaled crisply to 400x240 with GPU linear filtering
@@ -989,18 +1026,14 @@ struct PalParkUI3DS {
 
         labSheet = C2D_SpriteSheetLoad("romfs:/gfx/lab_intro.t3x");
         if (labSheet && C2D_SpriteSheetCount(labSheet) >= COUNT_LAB_INTRO_SHEET) {
-            C2D_SpriteFromSheet(&sprBotScanlines, labSheet, IDX_LAB_BOT_SCANLINES);
-            C2D_SpriteSetPos(&sprBotScanlines, 0.0f, 0.0f);
-            C2D_SpriteSetDepth(&sprBotScanlines, 0.05f);
-            if (sprBotScanlines.image.tex) {
-                C3D_TexSetFilter(sprBotScanlines.image.tex, GPU_LINEAR, GPU_LINEAR);
-            }
-
             // HD 2x (800x136) Cream & Gold 4-Corner Poké Ball Dialogue Frame -> 400x68 at y=172
             C2D_SpriteFromSheet(&sprDialogueBox, labSheet, IDX_LAB_DIALOGUE_BOX);
             C2D_SpriteSetPos(&sprDialogueBox, 0.0f, 172.0f);
             C2D_SpriteSetScale(&sprDialogueBox, 0.50f, 0.50f);
             C2D_SpriteSetDepth(&sprDialogueBox, 0.25f);
+            if (sprDialogueBox.image.tex) {
+                C3D_TexSetFilter(sprDialogueBox.image.tex, GPU_LINEAR, GPU_LINEAR);
+            }
 
             // HD 2x (280x44) Maroon Slanted Speaker Name Tag -> 120.4x18.9 perched at (18, 155)
             C2D_SpriteFromSheet(&sprNameTag, labSheet, IDX_LAB_NAME_TAG);
@@ -1177,6 +1210,10 @@ struct PalParkUI3DS {
         if (labBgSheet) {
             C2D_SpriteSheetFree(labBgSheet);
             labBgSheet = nullptr;
+        }
+        if (botBgSheet) {
+            C2D_SpriteSheetFree(botBgSheet);
+            botBgSheet = nullptr;
         }
         if (startupSheet) {
             C2D_SpriteSheetFree(startupSheet);
@@ -1595,8 +1632,10 @@ struct PalParkUI3DS {
         // BOTTOM SCREEN (320x240)
         C2D_TargetClear(botTarget, C2D_Color32(9, 13, 22, 255));
         C2D_SceneBegin(botTarget);
-        if (startupSheet) {
+        if (botBgSheet && C2D_SpriteSheetCount(botBgSheet) > IDX_BOT_BG_HD) {
             C2D_DrawSprite(&sprBotBg);
+        }
+        if (startupSheet) {
 
             // Slide PRESS START upward from off-screen bottom until resting dead-center on the 320x240 bottom screen (y=120)
             float btnT = (titleFrame - 16.0f) / 44.0f;
@@ -1644,6 +1683,87 @@ struct PalParkUI3DS {
                         C2D_DrawTriangle(xTopL, innerY, sCol, xBotR, innerY + innerH, sCol, xBotL, innerY + innerH, sCol, 0.56f);
                     }
                 }
+            }
+        }
+
+        // Pokémon Bank-style "Press [HOME] to return to the Home Menu" footer on bottom screen (no box, white text + subtle black stroke)
+        if (dialogueBuf && measureBuf) {
+            float hintT = (titleFrame - 24.0f) / 36.0f;
+            if (hintT < 0.0f) hintT = 0.0f;
+            if (hintT > 1.0f) hintT = 1.0f;
+            float hintAlphaF = 1.0f - std::pow(1.0f - hintT, 3.0f);
+            if (hintAlphaF > 0.02f) {
+                const char* preTxt = "Press";
+                const char* postTxt = "to return to the Home Menu";
+                const float hScale = 0.43f;
+                const float preW = measureTextWidth(preTxt, hScale);
+                const float postW = measureTextWidth(postTxt, hScale);
+                const float iconW = 17.0f;
+                const float iconH = 13.0f;
+                const float gap = 4.0f;
+                const float contentW = preW + gap + iconW + gap + postW;
+
+                const float rowY    = 214.0f;
+                const float startX  = std::floor((BOT_W - contentW) * 0.5f);
+                const float textY   = rowY;
+
+                u8 inkA    = static_cast<u8>(255.0f * hintAlphaF);
+                u8 strokeA = static_cast<u8>(175.0f * hintAlphaF);
+                u8 bevelA  = static_cast<u8>(240.0f * hintAlphaF);
+
+                const u32 txtClr    = C2D_Color32(255, 255, 255, inkA);
+                const u32 strokeClr = C2D_Color32(0, 0, 0, strokeA);
+                const u32 iconInk   = C2D_Color32(26, 26, 26, inkA);
+                const u32 iconFace  = C2D_Color32(255, 255, 255, inkA);
+
+                auto drawOutlinedHintText = [&](C2D_Text* txt, float tx, float ty) {
+                    const float o = 0.85f;
+                    C2D_DrawText(txt, C2D_WithColor, tx - o, ty,     0.61f, hScale, hScale, strokeClr);
+                    C2D_DrawText(txt, C2D_WithColor, tx + o, ty,     0.61f, hScale, hScale, strokeClr);
+                    C2D_DrawText(txt, C2D_WithColor, tx,     ty - o, 0.61f, hScale, hScale, strokeClr);
+                    C2D_DrawText(txt, C2D_WithColor, tx,     ty + o, 0.61f, hScale, hScale, strokeClr);
+                    C2D_DrawText(txt, C2D_WithColor, tx,     ty,     0.62f, hScale, hScale, txtClr);
+                };
+
+                // "Press"
+                C2D_Text tPre;
+                if (uiFont) C2D_TextFontParse(&tPre, uiFont, dialogueBuf, preTxt);
+                else C2D_TextParse(&tPre, dialogueBuf, preTxt);
+                C2D_TextOptimize(&tPre);
+                drawOutlinedHintText(&tPre, startX, textY);
+
+                // Nintendo 3DS HOME button icon (rounded keycap + house roof + walls + doorway)
+                const float ix = std::floor(startX + preW + gap);
+                const float iy = std::floor(rowY + 0.5f);
+                // Keycap outer dark outline (17x13, 2px rounded corners)
+                C2D_DrawRectSolid(ix + 2.0f, iy,             0.60f, iconW - 4.0f, 1.0f,         iconInk);
+                C2D_DrawRectSolid(ix + 1.0f, iy + 1.0f,      0.60f, iconW - 2.0f, 1.0f,         iconInk);
+                C2D_DrawRectSolid(ix,        iy + 2.0f,      0.60f, iconW,        iconH - 4.0f, iconInk);
+                C2D_DrawRectSolid(ix + 1.0f, iy + iconH - 2, 0.60f, iconW - 2.0f, 1.0f,         iconInk);
+                C2D_DrawRectSolid(ix + 2.0f, iy + iconH - 1, 0.60f, iconW - 4.0f, 1.0f,         iconInk);
+                // Keycap inner white face (15x11)
+                C2D_DrawRectSolid(ix + 2.0f, iy + 1.0f,      0.61f, iconW - 4.0f, 1.0f,         iconFace);
+                C2D_DrawRectSolid(ix + 1.0f, iy + 2.0f,      0.61f, iconW - 2.0f, iconH - 4.0f, iconFace);
+                C2D_DrawRectSolid(ix + 2.0f, iy + iconH - 2, 0.61f, iconW - 4.0f, 1.0f,         C2D_Color32(212, 212, 216, bevelA));
+                // House roof triangle
+                const float hcx = ix + iconW * 0.5f;
+                C2D_DrawTriangle(
+                    hcx,        iy + 2.2f, iconInk,
+                    hcx - 5.2f, iy + 6.7f, iconInk,
+                    hcx + 5.2f, iy + 6.7f, iconInk,
+                    0.62f
+                );
+                // House walls + centered doorway cutout
+                C2D_DrawRectSolid(hcx - 3.5f, iy + 6.5f, 0.62f, 7.0f, 4.2f, iconInk);
+                C2D_DrawRectSolid(hcx - 1.1f, iy + 8.1f, 0.63f, 2.2f, 2.6f, iconFace);
+
+                // "to return to the Home Menu"
+                const float postX = ix + iconW + gap;
+                C2D_Text tPost;
+                if (uiFont) C2D_TextFontParse(&tPost, uiFont, dialogueBuf, postTxt);
+                else C2D_TextParse(&tPost, dialogueBuf, postTxt);
+                C2D_TextOptimize(&tPost);
+                drawOutlinedHintText(&tPost, postX, textY);
             }
         }
         if (screenFadeAlpha > 0) {
@@ -2013,10 +2133,10 @@ struct PalParkUI3DS {
             C2D_DrawRectSolid(0.0f, 0.0f, 0.9f, TOP_W, TOP_H, C2D_Color32(9, 13, 22, fadeAlpha));
         }
 
-        // BOTTOM SCREEN: Plain Green Scanline Poké Ball Graphic + Scanner / Touch Game Pickers
+        // BOTTOM SCREEN: HD 2x Golden Scanline Backdrop + Scanner / Touch Game Pickers
         C2D_TargetClear(botTarget, C2D_Color32(9, 13, 22, 255));
         C2D_SceneBegin(botTarget);
-        if (labSheet) {
+        if (botBgSheet && C2D_SpriteSheetCount(botBgSheet) > IDX_BOT_BG_HD) {
             C2D_DrawSprite(&sprBotScanlines);
         }
         if (labIsScanning()) {
@@ -2390,8 +2510,10 @@ struct PalParkUI3DS {
             boxSlideOffX = static_cast<float>(boxSwitchDir) * 14.0f * (1.0f - ease);
         }
 
-        // Official Gen 4 Pal Park migration frame backdrop (magenta-pink by default) with crisp two-tone checkerboard
-        C2D_TargetClear(botTarget, CLR_FRAME);
+        // Dynamic Gen 3 game checkered backdrop color (Ruby / Sapphire / Emerald / FireRed / LeafGreen)
+        int activeGbaSlot = (selectedGbaIdx >= 0 && selectedGbaIdx < gbaCount && selectedGbaIdx < 5) ? selectedGbaIdx : 0;
+        u32 activeFrameClr = (gbaCount > 0) ? frameColorForGbaBoxart(gbaBoxartIdx[activeGbaSlot]) : CLR_FRAME;
+        C2D_TargetClear(botTarget, activeFrameClr);
         C2D_SceneBegin(botTarget);
         constexpr int CHECK_TILE = 10;
         for (int ty = 0; ty < BOT_H; ty += CHECK_TILE) {
