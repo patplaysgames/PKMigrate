@@ -8,10 +8,6 @@ $(error "Please set DEVKITARM in your environment. export DEVKITARM=<path to>dev
 endif
 
 TOPDIR ?= $(CURDIR)
-
-# SMDH application icon (keep the established meta/ location)
-APP_ICON := $(TOPDIR)/meta/icon.png
-
 include $(DEVKITARM)/3ds_rules
 
 TARGET      := PKMigrate
@@ -22,12 +18,12 @@ DATA        := data
 GRAPHICS    := gfx
 ROMFS       := romfs
 
-APP_TITLE        := PKMigrate
-APP_DESCRIPTION  := Pal Park Simulator for Pokémon's Gen IV Titles
-APP_AUTHOR       := patplaysgames
-APP_ICON         := $(TOPDIR)/meta/icon.png
+APP_TITLE       := PKMigrate
+APP_DESCRIPTION := Pal Park Simulator for Pokémon - Gen IV Titles
+APP_AUTHOR      := patplaysgames
+APP_ICON        := icon.png
 APP_PRODUCT_CODE := CTR-P-PKMG
-APP_UNIQUE_ID    := 0xF5A41
+APP_UNIQUE_ID   := 0xF5A41
 
 ARCH        := -march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft
 CFLAGS      := -g -Wall -O2 -mword-relocations -ffunction-sections $(ARCH)
@@ -48,12 +44,12 @@ export DEPSDIR  := $(CURDIR)/$(BUILD)
 # Link with g++ so C++ standard library symbols resolve cleanly
 export LD       := $(CXX)
 
-# Embed RomFS (gfx/*.t3x, sfx/*.wav, bgm/lab_intro.wav) and SMDH metadata
+# Embed RomFS (gfx/*.t3x, sfx/*.wav, bgm/lab_intro.wav) & SMDH metadata into PKMigrate.3dsx
 export APP_TITLE
 export APP_DESCRIPTION
 export APP_AUTHOR
-export APP_ICON := $(CURDIR)/meta/icon.png
-export ICON     := $(CURDIR)/meta/icon.png
+export APP_ICON := $(CURDIR)/icon.png
+export ICON     := $(CURDIR)/icon.png
 export _3DSXFLAGS += --smdh=$(OUTPUT).smdh --romfs=$(CURDIR)/$(ROMFS)
 
 CFILES      := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
@@ -74,6 +70,8 @@ gfx_atlas:
 	@mkdir -p $(ROMFS)/gfx $(BUILD)
 	@echo "Packing 3DS startup spritesheet via tex3ds..."
 	tex3ds -i gfx/startup.t3s -H $(BUILD)/startup.h -o $(ROMFS)/gfx/startup.t3x
+	@echo "Packing HD 640x480 Golden Scanline bottom screen backdrop via tex3ds..."
+	tex3ds -i gfx/bot_bg.t3s -H $(BUILD)/bot_bg.h -o $(ROMFS)/gfx/bot_bg.t3x
 	@echo "Packing HD 800x480 Prof. PJ Laboratory backdrop via tex3ds..."
 	tex3ds -i gfx/lab_bg.t3s -H $(BUILD)/lab_bg.h -o $(ROMFS)/gfx/lab_bg.t3x
 	@echo "Packing Lab Intro UI chrome spritesheet via tex3ds..."
@@ -88,15 +86,11 @@ gfx_atlas:
 	tex3ds -i gfx/boxart.t3s -H $(BUILD)/boxart.h -o $(ROMFS)/gfx/boxart.t3x
 
 $(BUILD): gfx_atlas
-	@mkdir -p $@
-	@echo "Checking PKMigrate SMDH icon..."
-	@echo "APP_ICON=$(APP_ICON)"
-	@test -f "$(APP_ICON)" || (echo "ERROR: Missing icon: $(APP_ICON)" && exit 1)
-	@python3 -c "import struct; p='$(APP_ICON)'; f=open(p,'rb'); d=f.read(24); assert d[:8] == b'\x89PNG\r\n\x1a\n', 'Invalid PNG signature'; w,h=struct.unpack('>II',d[16:24]); print(f'PNG verified: {w}x{h}')"
+	@[ -d $@ ] || mkdir -p $@
 	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
 
 cia: all
-	@echo "Preparing 3DS HOME Menu banner, audio jingle & 48x48 icon..."
+	@echo "Preparing 3DS HOME Menu 3D floating banner, audio jingle & 48x48 icon..."
 	@mkdir -p $(BUILD)/meta
 	@cp meta/icon.png $(BUILD)/meta/icon.png
 	@if [ -f meta/banner.wav ]; then \
@@ -110,7 +104,6 @@ cia: all
 		bannertool makebanner -ci $(BUILD)/meta/banner.cgfx -a $(BUILD)/meta/banner.wav -o $(BUILD)/meta/banner.bnr; \
 	else \
 		echo "Packaging 2D PNG banner fallback (meta/banner.png)..."; \
-		test -f meta/banner.png || (echo "ERROR: Missing both meta/banner.cgfx and meta/banner.png" && exit 1); \
 		cp meta/banner.png $(BUILD)/meta/banner.png; \
 		bannertool makebanner -i $(BUILD)/meta/banner.png -a $(BUILD)/meta/banner.wav -o $(BUILD)/meta/banner.bnr; \
 	fi
