@@ -944,11 +944,11 @@ struct PalParkUI3DS {
             C2D_SpriteSetPos(&sprBotBg, 0.0f, 0.0f);
             C2D_SpriteSetDepth(&sprBotBg, 0.05f);
 
-            // PKMigrate HD 2x title logo (760x304) -> scaled cleanly to 369x147 centered on the light tan top screen
+            // PKMigrate HD 2x title logo (760x304) -> scaled cleanly to 342x137 centered on the light tan top screen
             C2D_SpriteFromSheet(&sprLogo, startupSheet, IDX_STARTUP_LOGO);
             insetSpriteUV(&sprLogo, &subtexLogo, 1.5f);
             C2D_SpriteSetCenter(&sprLogo, 0.5f, 0.0f);
-            C2D_SpriteSetScale(&sprLogo, 0.485f, 0.485f);
+            C2D_SpriteSetScale(&sprLogo, 0.450f, 0.450f);
             C2D_SpriteSetDepth(&sprLogo, 0.30f);
 
             // Copyright native 600x180 -> scaled to 176x53 centered along bottom
@@ -1577,7 +1577,7 @@ struct PalParkUI3DS {
                 C2D_DrawSpriteTinted(&sprBankTile, &tileTint);
             }
 
-            C2D_SpriteSetPos(&sprLogo, logoX, 34.0f + logoFloatY);
+            C2D_SpriteSetPos(&sprLogo, logoX, 46.0f + logoFloatY);
             C2D_DrawSprite(&sprLogo);
 
             // Fade-in copyright bar after logo starts landing
@@ -2390,14 +2390,22 @@ struct PalParkUI3DS {
             boxSlideOffX = static_cast<float>(boxSwitchDir) * 14.0f * (1.0f - ease);
         }
 
-        // Official Gen 4 Pal Park migration frame backdrop (magenta-pink by default)
+        // Official Gen 4 Pal Park migration frame backdrop (magenta-pink by default) with crisp two-tone checkerboard
         C2D_TargetClear(botTarget, CLR_FRAME);
         C2D_SceneBegin(botTarget);
-        for (int ty = 0; ty < BOT_H; ty += 16) {
-            for (int tx = 0; tx < BOT_W; tx += 16) {
-                if (((tx / 16) + (ty / 16)) % 2 == 0) {
-                    C2D_DrawRectSolid(static_cast<float>(tx), static_cast<float>(ty), 0.04f, 16.0f, 16.0f, C2D_Color32(255, 255, 255, 16));
-                }
+        constexpr int CHECK_TILE = 10;
+        for (int ty = 0; ty < BOT_H; ty += CHECK_TILE) {
+            for (int tx = 0; tx < BOT_W; tx += CHECK_TILE) {
+                bool isLight = (((tx / CHECK_TILE) + (ty / CHECK_TILE)) % 2) == 0;
+                u32 tileClr = isLight ? C2D_Color32(255, 255, 255, 42) : C2D_Color32(0, 0, 0, 44);
+                C2D_DrawRectSolid(
+                    static_cast<float>(tx),
+                    static_cast<float>(ty),
+                    0.04f,
+                    static_cast<float>(CHECK_TILE),
+                    static_cast<float>(CHECK_TILE),
+                    tileClr
+                );
             }
         }
 
