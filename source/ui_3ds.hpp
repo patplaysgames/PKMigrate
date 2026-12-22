@@ -182,6 +182,7 @@ struct PalParkUI3DS {
 
     // Inset UV subtextures so GPU_LINEAR atlas filtering never bleeds neighboring sprites
     Tex3DS_SubTexture subtexLogo{};
+    Tex3DS_SubTexture subtexRouteRedArrow{};
     Tex3DS_SubTexture subtexLoadingPokeball{};
     Tex3DS_SubTexture subtexTransferVanishRing{};
 
@@ -445,6 +446,7 @@ struct PalParkUI3DS {
     float  labTransferTicks = 0.0f;
     float  labPickerTicks = 0.0f;
     float  labRouteTicks = 0.0f;
+    float  labConfirmTicks = 0.0f;
     float  labBoxSlideTicks = 14.0f;
     int    labBoxSlideDir = 0;
     float  labLeftArrowPressTicks = 0.0f;
@@ -673,6 +675,9 @@ struct PalParkUI3DS {
         labTransferTicks = 0.0f;
         labPickerTicks = 0.0f;
         labRouteTicks = 0.0f;
+        if (s != LabScript::Script13Launch) {
+            labConfirmTicks = 0.0f;
+        }
         labBoxSlideTicks = 14.0f;
         labBoxSlideDir = 0;
         labLeftArrowPressTicks = 0.0f;
@@ -1101,6 +1106,7 @@ struct PalParkUI3DS {
         boxartSheet  = C2D_SpriteSheetLoad("romfs:/gfx/boxart.t3x");
         if (boxartSheet && C2D_SpriteSheetCount(boxartSheet) >= 17) {
             C2D_SpriteFromSheet(&sprRouteRedArrow, boxartSheet, 10);
+            insetSpriteUV(&sprRouteRedArrow, &subtexRouteRedArrow, 2.0f);
             C2D_SpriteSetCenter(&sprRouteRedArrow, 0.5f, 0.5f);
             C2D_SpriteSetDepth(&sprRouteRedArrow, 0.42f);
             if (sprRouteRedArrow.image.tex) {
@@ -2169,38 +2175,78 @@ struct PalParkUI3DS {
                 C2D_DrawText(&capTxt, C2D_WithColor, capX,        capY,        0.40f, capScale, capScale, C2D_Color32(255, 255, 255, pulseAlpha));
             }
         } else if (labScript == LabScript::Script13ConfirmPokemon || labScript == LabScript::Script13Launch) {
-            // Borderless 3x2 loading_pokeball.png Medallions + Visually Centered Pokémon Sprites + Names Underneath
+            // Borderless 3x2 loading_pokeball.png Medallions + Visually Centered Pokémon Sprites + Names Underneath with Staggered Pop-In
+            labConfirmTicks += 1.0f;
+            auto monPopScale = [](float ticks, float delayFrames) -> float {
+                float t = (ticks - delayFrames) / 22.0f;
+                if (t <= 0.0f) return 0.0f;
+                if (t >= 1.0f) return 1.0f;
+                // Juicy spring overshoot: 0.16 -> 1.18 -> 0.95 -> 1.00
+                if (t < 0.55f) {
+                    float u = t / 0.55f;
+                    float e = 1.0f - std::pow(1.0f - u, 3.0f);
+                    return 0.16f + (1.18f - 0.16f) * e;
+                } else if (t < 0.80f) {
+                    float u = (t - 0.55f) / 0.25f;
+                    return 1.18f - 0.23f * u;
+                } else {
+                    float u = (t - 0.80f) / 0.20f;
+                    return 0.95f + 0.05f * u;
+                }
+            };
             for (int i = 0; i < 6; ++i) {
                 int col = i % 3;
                 int row = i / 3;
+                float delayF = 4.0f + static_cast<float>(i) * 5.0f;
+                float popS = monPopScale(labConfirmTicks, delayF);
+                if (popS <= 0.01f) continue;
+
+                float rawT = (labConfirmTicks - delayF) / 22.0f;
+                if (rawT < 0.0f) rawT = 0.0f;
+                if (rawT > 1.0f) rawT = 1.0f;
+                float easeLift = 1.0f - std::pow(1.0f - rawT, 3.0f);
+                float liftY = (1.0f - easeLift) * 10.0f;
+
+                float sprAlpha = rawT / 0.35f;
+                if (sprAlpha > 1.0f) sprAlpha = 1.0f;
+                C2D_ImageTint popTint;
+                C2D_AlphaImageTint(&popTint, sprAlpha);
+
                 float cx = 64.0f + static_cast<float>(col) * 96.0f;
-                float cy = 68.0f + static_cast<float>(row) * 90.0f;
+                float cy = 68.0f + static_cast<float>(row) * 90.0f + liftY;
                 if (boxartSheet && C2D_SpriteSheetCount(boxartSheet) > 13) {
                     C2D_SpriteSetPos(&sprLoadingPokeball, cx, cy);
-                    C2D_SpriteSetScale(&sprLoadingPokeball, 1.28f, 1.28f);
+                    C2D_SpriteSetScale(&sprLoadingPokeball, 1.28f * popS, 1.28f * popS);
                     C2D_SpriteSetRotation(&sprLoadingPokeball, 0.0f);
                     C2D_SpriteSetDepth(&sprLoadingPokeball, 0.25f);
-                    C2D_DrawSprite(&sprLoadingPokeball);
+                    C2D_DrawSpriteTinted(&sprLoadingPokeball, &popTint);
                 }
                 u16 dex = stagedPreviewDex[i];
                 if (pokemonSheet && dex >= 1) {
-                    drawPokemonSpriteCentered(static_cast<size_t>(dex - 1), cx, cy, 2.0f, 0.32f, nullptr);
+                    drawPokemonSpriteCentered(static_cast<size_t>(dex - 1), cx, cy, 2.0f * popS, 0.32f, &popTint);
                 }
                 if (dialogueBuf) {
-                    constexpr float nameScale = 0.42f;
-                    float nw = measureTextWidth(stagedPreviewNames[i], nameScale);
-                    float nx = cx - nw * 0.5f;
-                    float ny = cy + 35.0f;
-                    C2D_Text nameTxt;
-                    if (uiFont) C2D_TextFontParse(&nameTxt, uiFont, dialogueBuf, stagedPreviewNames[i]);
-                    else C2D_TextParse(&nameTxt, dialogueBuf, stagedPreviewNames[i]);
-                    C2D_TextOptimize(&nameTxt);
-                    u32 outClr = C2D_Color32(74, 10, 31, 235);
-                    C2D_DrawText(&nameTxt, C2D_WithColor, nx - 1.0f, ny,        0.38f, nameScale, nameScale, outClr);
-                    C2D_DrawText(&nameTxt, C2D_WithColor, nx + 1.0f, ny,        0.38f, nameScale, nameScale, outClr);
-                    C2D_DrawText(&nameTxt, C2D_WithColor, nx,        ny - 1.0f, 0.38f, nameScale, nameScale, outClr);
-                    C2D_DrawText(&nameTxt, C2D_WithColor, nx,        ny + 1.0f, 0.38f, nameScale, nameScale, outClr);
-                    C2D_DrawText(&nameTxt, C2D_WithColor, nx,        ny,        0.40f, nameScale, nameScale, CLR_WHITE);
+                    float nameAlphaF = (rawT - 0.30f) / 0.45f;
+                    if (nameAlphaF < 0.0f) nameAlphaF = 0.0f;
+                    if (nameAlphaF > 1.0f) nameAlphaF = 1.0f;
+                    u8 nameA = static_cast<u8>(nameAlphaF * 255.0f);
+                    if (nameA > 4) {
+                        constexpr float nameScale = 0.42f;
+                        float nw = measureTextWidth(stagedPreviewNames[i], nameScale);
+                        float nx = cx - nw * 0.5f;
+                        float ny = cy + 35.0f;
+                        C2D_Text nameTxt;
+                        if (uiFont) C2D_TextFontParse(&nameTxt, uiFont, dialogueBuf, stagedPreviewNames[i]);
+                        else C2D_TextParse(&nameTxt, dialogueBuf, stagedPreviewNames[i]);
+                        C2D_TextOptimize(&nameTxt);
+                        u32 outClr = C2D_Color32(74, 10, 31, static_cast<u8>((nameA * 235) / 255));
+                        u32 txtClr = C2D_Color32(255, 255, 255, nameA);
+                        C2D_DrawText(&nameTxt, C2D_WithColor, nx - 1.0f, ny,        0.38f, nameScale, nameScale, outClr);
+                        C2D_DrawText(&nameTxt, C2D_WithColor, nx + 1.0f, ny,        0.38f, nameScale, nameScale, outClr);
+                        C2D_DrawText(&nameTxt, C2D_WithColor, nx,        ny - 1.0f, 0.38f, nameScale, nameScale, outClr);
+                        C2D_DrawText(&nameTxt, C2D_WithColor, nx,        ny + 1.0f, 0.38f, nameScale, nameScale, outClr);
+                        C2D_DrawText(&nameTxt, C2D_WithColor, nx,        ny,        0.40f, nameScale, nameScale, txtClr);
+                    }
                 }
             }
         } else if (labScript == LabScript::Script13Animating) {
@@ -2329,9 +2375,9 @@ struct PalParkUI3DS {
             float by = 113.0f - bSize * 0.5f;
             size_t sheetIdx = static_cast<size_t>(isNds ? ndsBoxartIdx[safeCur] : gbaBoxartIdx[safeCur]);
 
-            // Pulsing active gold + crisp white frame
+            // Pulsing dark red highlight + crisp white frame
             float ringPulse = 3.5f + 1.5f * (0.5f + 0.5f * std::sin(labPickerTicks * 0.09f));
-            C2D_DrawRectSolid(bx - ringPulse, by - ringPulse, 0.31f, bSize + ringPulse * 2.0f, bSize + ringPulse * 2.0f, C2D_Color32(250, 204, 21, 248));
+            C2D_DrawRectSolid(bx - ringPulse, by - ringPulse, 0.31f, bSize + ringPulse * 2.0f, bSize + ringPulse * 2.0f, C2D_Color32(139, 19, 34, 250));
             C2D_DrawRectSolid(bx - 2.0f, by - 2.0f, 0.32f, bSize + 4.0f, bSize + 4.0f, CLR_WHITE);
 
             if (boxartSheet && sheetIdx < C2D_SpriteSheetCount(boxartSheet)) {
@@ -2389,7 +2435,7 @@ struct PalParkUI3DS {
                 float dx = dotsStartX + static_cast<float>(d) * 12.0f;
                 bool isSel = (d == safeCur);
                 C2D_DrawCircleSolid(dx, 212.0f, 0.35f, isSel ? 3.5f : 2.2f,
-                    isSel ? C2D_Color32(250, 204, 21, 255) : C2D_Color32(255, 255, 255, 110));
+                    isSel ? C2D_Color32(139, 19, 34, 255) : C2D_Color32(255, 255, 255, 145));
             }
         } else if (labScript == LabScript::Script10ConfirmGames && labLineIdx == 1 && labTextDone) {
             // Selected Migration Route — Static Banner + Enlarged Centered Boxarts + HD Cream Route Arrow
@@ -2443,7 +2489,7 @@ struct PalParkUI3DS {
                 float leftSize = 104.0f * leftPop;
                 float leftX = leftCx - leftSize * 0.5f;
                 float leftY = boxCy - leftSize * 0.5f;
-                C2D_DrawRectSolid(leftX - ringPulse, leftY - ringPulse, 0.31f, leftSize + ringPulse * 2.0f, leftSize + ringPulse * 2.0f, C2D_Color32(250, 204, 21, 248));
+                C2D_DrawRectSolid(leftX - ringPulse, leftY - ringPulse, 0.31f, leftSize + ringPulse * 2.0f, leftSize + ringPulse * 2.0f, C2D_Color32(139, 19, 34, 250));
                 C2D_DrawRectSolid(leftX - 2.0f, leftY - 2.0f, 0.32f, leftSize + 4.0f, leftSize + 4.0f, CLR_WHITE);
                 if (boxartSheet && C2D_SpriteSheetCount(boxartSheet) >= 10) {
                     C2D_Image gbaImg = C2D_SpriteSheetGetImage(boxartSheet, static_cast<size_t>(gbaBoxartIdx[gbaIdx]));
@@ -2455,7 +2501,7 @@ struct PalParkUI3DS {
                 float rightSize = 104.0f * rightPop;
                 float rightX = rightCx - rightSize * 0.5f;
                 float rightY = boxCy - rightSize * 0.5f;
-                C2D_DrawRectSolid(rightX - ringPulse, rightY - ringPulse, 0.31f, rightSize + ringPulse * 2.0f, rightSize + ringPulse * 2.0f, C2D_Color32(250, 204, 21, 248));
+                C2D_DrawRectSolid(rightX - ringPulse, rightY - ringPulse, 0.31f, rightSize + ringPulse * 2.0f, rightSize + ringPulse * 2.0f, C2D_Color32(139, 19, 34, 250));
                 C2D_DrawRectSolid(rightX - 2.0f, rightY - 2.0f, 0.32f, rightSize + 4.0f, rightSize + 4.0f, CLR_WHITE);
                 if (boxartSheet && C2D_SpriteSheetCount(boxartSheet) >= 10) {
                     C2D_Image ndsImg = C2D_SpriteSheetGetImage(boxartSheet, static_cast<size_t>(ndsBoxartIdx[ndsIdx]));
