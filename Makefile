@@ -21,7 +21,7 @@ ROMFS       := romfs
 APP_TITLE       := PKMigrate
 APP_DESCRIPTION := Pal Park Simulator for Pokémon - Gen IV Titles
 APP_AUTHOR      := patplaysgames
-APP_ICON        := icon.png
+APP_ICON        := $(TOPDIR)/meta/icon.png
 APP_PRODUCT_CODE := CTR-P-PKMG
 APP_UNIQUE_ID   := 0xF5A41
 
